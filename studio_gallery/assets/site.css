@@ -73,7 +73,7 @@ main>section>.in{padding-block:clamp(60px,8vw,120px)}
 /* ============ home page ============ */
 .dk{background:var(--deep);color:#fff}
 .go{display:flex;flex-wrap:wrap;gap:12px}
-main>section.hero>.in,main>section.zoom>.in{padding-block:0}
+main>section.zoom>.in{padding-block:0}
 .hero{position:relative;overflow:clip;background:radial-gradient(46% 60% at 82% 40%,rgba(255,61,110,.42),transparent 70%),radial-gradient(40% 50% at 100% 100%,rgba(255,178,26,.28),transparent 70%),var(--deep)}
 /* viewfinder corners, very faint */
 .hero::before{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='120' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M30 44v-8a4 4 0 0 1 4-4h8M66 32h8a4 4 0 0 1 4 4v8M78 66v8a4 4 0 0 1-4 4h-8M42 78h-8a4 4 0 0 1-4-4v-8'/%3E%3C/svg%3E");opacity:.055;-webkit-mask:linear-gradient(90deg,transparent,#000 60%);mask:linear-gradient(90deg,transparent,#000 60%)}
