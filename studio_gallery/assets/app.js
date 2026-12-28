@@ -63,8 +63,8 @@
       : '<a href="#/plan" class="chip wait hide-sm"><span class="dot"></span>No active plan · Buy now</a>';
     SG.footer(state.site, !state.site.own);
     return SG.header({ site: state.site.name, home: './', user: u, chip: planChip,
-      links: [['#/dashboard', 'Home', active === 'h'], ['#/leads', 'Leads', active === 'l', u.new_enquiries], ['#/shoots', 'Shoots', active === 'c'], ['#/galleries', 'Galleries', active === 'g'], ['#/money', 'Payments', active === 'm']],
-      menu: [['#/account', 'My profile'], ['#/team', 'Team'], ['#/selections', 'Album selections'], ['#/website', 'My website and domain'], ...(state.site.own ? [] : [['#/addons', 'Add-ons'], ['#/plan', 'Plan']]), ...(u.role === 'admin' && !state.site.own ? [['admin', 'Admin panel']] : []), ['./', 'Open website']],
+      links: [['#/dashboard', 'Home', active === 'h'], ['#/leads', 'Leads', active === 'l', u.new_enquiries], ['#/shoots', 'Shoots', active === 'c'], ['#/galleries', 'Galleries', active === 'g'], ['#/money', 'Payments', active === 'm'], ...(state.site.own ? [] : [['#/addons', 'Add-ons', active === 'x']])],
+      menu: [['#/account', 'My profile'], ['#/team', 'Team'], ['#/selections', 'Album selections'], ['#/website', 'My website and domain'], ...(state.site.own ? [] : [['#/plan', 'Plan']]), ...(u.role === 'admin' && !state.site.own ? [['admin', 'Admin panel']] : []), ['./', 'Open website']],
     });
   }
   // The Android app: five tabs at the bottom, like the other apps on the phone

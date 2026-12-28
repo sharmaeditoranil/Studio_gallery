@@ -13,9 +13,16 @@ page_head('Pricing: unlimited photo and video storage | ' . site_name(), 'Monthl
 <div><dt>Client controls</dt><dd>Allow or stop downloads and videos for each gallery.</dd></div>
 <div><dt>Selfie photo search</dt><dd>Guests find the photos they are in. Switch it on or off.</dd></div>
 <div><dt>Your own website</dt><dd>Portfolio, services, prices and a booking form. Connect your own domain if you have one.</dd></div>
+<div><dt>Leads and bookings</dt><dd>Every enquiry in one list, with the day to call again.</dd></div>
+<div><dt>Shoots and team</dt><dd>Who goes where, with a separate login for each person.</dd></div>
+<div><dt>Payments and bills</dt><dd>Advance, balance and bills, with GST or without.</dd></div>
 <div><dt>Your branding</dt><dd>Your logo, poster and contact on every client gallery.</dd></div>
 <div><dt>QR code and slideshow</dt><dd>For the venue, the album cover and the family TV.</dd></div>
 </dl></div></section>
+<section class="bento" id="addons"><div class="in" style="padding-top:0"><h2>Add-on, only if you want it</h2><div class="pcards"><div class="pcard"><h3>Your own Android app</h3>
+<p class="amt"><?= money(((int)setting('app_price') ?: 20000) * 100) ?><small> one time</small></p><p class="note">An app with your studio’s name and logo. It is separate from the monthly and yearly plan.</p>
+<ul class="inc"><li>Your studio’s name, logo and icon</li><li>You and your team run the studio in it</li><li>Clients open their photos and films in it</li><li>Works on your own domain</li><li>The same login and the same data</li></ul>
+<a class="b dark big" href="<?= h(wa_url('Hello, we want our own app in the name of our studio. Studio name: ') ?: 'contact') ?>" target="_blank" rel="noopener">I want my app</a><p class="note">The studio needs an active plan and a connected domain. A Google Play developer account is the studio’s own and is paid to Google.</p></div></div></div></section>
 <section class="faq" id="payment-terms"><div class="in"><h2>Payment terms</h2><div>
 <details open><summary>How do I pay, and when does the plan start?</summary><p><?= $rz ? 'Pay online by UPI, card, net banking or wallet through Razorpay. The plan starts by itself as soon as the payment succeeds.' : 'Scan our UPI QR on the Plan page with any UPI app and send the payment details. The plan starts after we check the payment, normally within 1 working day.' ?></p></details>
 <?php if ($trial > 0): ?><details><summary>What happens after the <?= $trial ?> free days?</summary><p>Choose a monthly or yearly plan to continue. We never take money by ourselves. If you do not choose a plan, the same rule as for an ended plan applies (see below).</p></details>
