@@ -1,0 +1,8 @@
+// Runs on the Windows build computer: asks the installed app (through its debugging port) what it shows and what works in it.
+const l = async () => { for (let i = 0; i < 60; i++) { try { const j = (await (await fetch('http://127.0.0.1:9222/json/list')).json()).filter((x) => x.type === 'page'); if (j.length && /studiogallery/.test(j[0].url)) return j; } catch {} await new Promise((r) => setTimeout(r, 1000)); } throw new Error('app did not open'); };
+const ws = new WebSocket((await l())[0].webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r)); let id = 0; const w = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); w.get(m.id)?.(m.result); };
+const ev = async (x) => { const i = ++id; const p = new Promise((r) => w.set(i, r)); ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true, userGesture: true } })); return (await p).result?.value; };
+await new Promise((r) => setTimeout(r, 6000));
+const o = await ev(`(async () => ({ url: location.href, title: document.title, text: document.body.innerText.slice(0, 160), ua: navigator.userAgent.slice(-60), folderSave: typeof showDirectoryPicker, folderPick: 'webkitdirectory' in document.createElement('input'), api: (await (await fetch('api.php?r=me')).json()).ok }))()`); console.log(JSON.stringify(o, null, 1));
+await ev(`window.open('/pricing', '_blank'), 1`); await new Promise((r) => setTimeout(r, 5000)); const n = (await l()).map((x) => x.url); console.log('windows', n);
+if (!o.api || !/StudioGalleryDesktop/.test(o.ua) || o.folderSave !== 'function' || n.length < 2) process.exit(1); process.exit(0);

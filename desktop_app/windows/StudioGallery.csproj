@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net472</TargetFramework><UseWindowsForms>true</UseWindowsForms><LangVersion>9</LangVersion><Nullable>disable</Nullable>
+    <AssemblyName>StudioGallery</AssemblyName><RootNamespace>StudioGallery</RootNamespace><ApplicationIcon>..\icon.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version><Product>Studio Gallery</Product><AssemblyTitle>Studio Gallery</AssemblyTitle><Company>Studio Gallery</Company><Copyright>studiogallery.in</Copyright>
+    <PlatformTarget>AnyCPU</PlatformTarget><Prefer32Bit>false</Prefer32Bit><DebugType>none</DebugType><SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" /></ItemGroup>
+</Project>
