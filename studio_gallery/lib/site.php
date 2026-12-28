@@ -5,7 +5,7 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/razorpay.php';
 require_once __DIR__ . '/jobs.php';
 
-const SITE_V = '202612281800';
+const SITE_V = '202612281830';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=in.aiphotoflow.studiogallery';
 define('IN_APP', str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'StudioGalleryApp'));   // the page is open inside our Android app
 const POLICY_DATE = '28 December 2026';
