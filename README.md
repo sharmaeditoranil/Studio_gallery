@@ -79,3 +79,10 @@ SmugMug के API Terms में "service bureau / application service" चल
 - `source` ब्रांच: पूरा प्रोजेक्ट। काम और commit यहीं।
 - `main` ब्रांच: सिर्फ़ वेबसाइट की फ़ाइलें। Hostinger इसी को अपने आप `public_html` में डालता है। इसमें हाथ से commit न करें।
 - लाइव करने के लिए: `source` पर commit करके `./publish.sh` चलाएँ।
+
+## कंप्यूटर ऐप (Windows और Mac)
+
+- Mac: `desktop_app/mac/build.sh` → `dist/StudioGallery-Mac.dmg`। Apple Developer ID मिलने पर `SIGN=… NOTARY=…` के साथ चलाएँ, फिर चेतावनी नहीं आएगी।
+- Windows: `git push origin source:desktop-build` → GitHub उसे बनाता, इंस्टॉल करता और जाँचता है → नतीजा `desktop-out` ब्रांच में।
+- दोनों फ़ाइलें `studio_gallery/downloads/` में रखें, `APPS_V` बदलें, फिर `./publish.sh`।
+- ऐप वेबसाइट ही दिखाते हैं, इसलिए वेबसाइट के बदलाव के लिए ऐप दोबारा बनाने की ज़रूरत नहीं।
