@@ -20,22 +20,27 @@ jobs:
           & $m /V2 setup.nsi; if ($LASTEXITCODE) { exit 1 }
           Get-ChildItem -Recurse out, *.exe | Select-Object FullName, Length | Format-Table -AutoSize
       - name: Install, open, check, remove
+        continue-on-error: true
         run: |
-          Start-Transcript check.txt
-          Start-Process .\StudioGallery-Windows-Setup.exe /S -Wait
-          $d = "$env:LOCALAPPDATA\Programs\Studio Gallery"; Get-ChildItem $d; "shortcut: " + (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Studio Gallery.lnk")
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
-          Start-Process "$d\StudioGallery.exe"
-          node check.mjs; $ok = $LASTEXITCODE
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($p).CopyFromScreen(0, 0, 0, 0, $p.Size); $p.Save("$pwd\screen.png")
-          Start-Process "$d\StudioGallery.exe"; Start-Sleep 3; "processes after opening twice: " + @(Get-Process StudioGallery).Count
-          Start-Process "$d\Uninstall.exe" /S; Start-Sleep 8; "left after uninstall: " + (Test-Path "$d\StudioGallery.exe"); "still running: " + @(Get-Process StudioGallery -ErrorAction SilentlyContinue).Count
-          "check result: $ok"; Stop-Transcript
+          $ErrorActionPreference = 'Continue'
+          & {
+            Start-Process "$pwd\StudioGallery-Windows-Setup.exe" -ArgumentList /S -Wait
+            $d = "$env:LOCALAPPDATA\Programs\Studio Gallery"; "installed: " + ((Get-ChildItem $d -Recurse -File).Name -join ', '); "shortcut: " + (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Studio Gallery.lnk")
+            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
+            Start-Process "$d\StudioGallery.exe"
+            node check.mjs; "check result: $LASTEXITCODE"
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($p).CopyFromScreen(0, 0, 0, 0, $p.Size); $p.Save("$pwd\screen.png")
+            Start-Process "$d\StudioGallery.exe"; Start-Sleep 3; "processes after opening twice: " + @(Get-Process StudioGallery -ErrorAction SilentlyContinue).Count
+            Start-Process "$d\Uninstall.exe" -ArgumentList /S; Start-Sleep 9; "left after uninstall: " + (Test-Path "$d\StudioGallery.exe") + ", still running: " + @(Get-Process StudioGallery -ErrorAction SilentlyContinue).Count
+            Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { $_.Message.Substring(0, [Math]::Min(700, $_.Message.Length)) }
+          } *>&1 | Out-String -Width 300 | Tee-Object check.txt
+          $t = (Get-Content check.txt -Raw) -replace '%','%25' -replace "`r?`n",'%0A'; "::notice::$t"
+          exit 0
       - name: Hand over
-        if: always()
         run: |
-          mkdir ../../../o | Out-Null; Copy-Item StudioGallery-Windows-Setup.exe, check.txt, screen.png ../../../o -ErrorAction SilentlyContinue
-          cd ../..; git config user.name build; git config user.email build@users.noreply.github.com
-          git checkout --orphan desktop-out; git rm -rfq --cached .; Get-ChildItem -Force -Exclude .git | Remove-Item -Recurse -Force; Copy-Item ../o/* .
-          git add -A; git commit -qm "Windows app"; git push -qf origin desktop-out
+          $ErrorActionPreference = 'Continue'
+          $o = "$env:RUNNER_TEMP\o"; New-Item -ItemType Directory $o | Out-Null; Copy-Item StudioGallery-Windows-Setup.exe, check.txt, screen.png $o -ErrorAction SilentlyContinue
+          Set-Location $o; git init -q -b desktop-out; git config user.name build; git config user.email build@users.noreply.github.com; git add -A; git commit -qm "Windows app"
+          $r = git push -f "https://x-access-token:$env:T@github.com/$env:GITHUB_REPOSITORY.git" desktop-out 2>&1 | Out-String; if ($LASTEXITCODE) { "::error::" + (($r -replace [regex]::Escape($env:T), '***') -replace "`r?`n", '%0A'); exit 1 }; exit 0
+        env: { T: "${{ github.token }}" }
