@@ -5,7 +5,7 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/razorpay.php';
 require_once __DIR__ . '/jobs.php';
 
-const SITE_V = '202612282000';
+const SITE_V = '202612282030';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=in.aiphotoflow.studiogallery';
 const APPS_V = '1.0.0';   // version of the computer apps (desktop_app/), the files are in downloads/
 const DOWNLOADS = ['win' => 'downloads/StudioGallery-Windows-Setup.exe', 'mac' => 'downloads/StudioGallery-Mac.dmg'];
