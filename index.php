@@ -28,7 +28,7 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
       <p class="lead">Keep every photo and film of every wedding, with no limit. Then run the whole studio from the same login.</p>
       <ul class="alls" aria-label="What is inside"><?php foreach (['unlimited' => 'Unlimited storage', 'functions' => 'Client galleries', 'try' => 'Album selection', 'films' => 'Films', 'leads' => 'Leads', 'team' => 'Shoots and team', 'bills' => 'Payments and bills', 'website' => 'Your website'] as $a => $t): ?><li><a href="#<?= $a ?>"><?= $t ?></a></li><?php endforeach ?></ul>
       <p class="go"><a class="b sun big" href="app#/register"><?= $start ?></a><a class="b ghost big" href="#try">Try it here</a></p>
-      <ul class="oks"><?php if ($trial > 0): ?><li>No payment needed to start</li><?php endif ?><?php if ($month): ?><li>Then <?= $month ?> a month, any amount of data</li><?php endif ?></ul>
+      <ul class="oks"><?php if ($trial > 0): ?><li>No payment needed to start</li><?php endif ?><?php if ($month): ?><li>Then <?= $month ?> a month, any amount of data</li><?php endif ?><?php if (!IN_APP): ?><li><a href="#android">Android app too</a></li><?php endif ?></ul>
     </div>
     <div class="live" id="live" role="img" aria-label="Sample: a couple opens their gallery on a phone, taps hearts and sends the album selection to the studio">
       <div class="cell"><div class="lcov"><img src="assets/img/wed1.webp" alt=""><b>Priya &amp; Rahul</b><span>4,860 photos, 38 films</span></div>
@@ -125,6 +125,14 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
   </div>
 </div></section>
 
+<?php if (!IN_APP): ?><section class="andr" id="android"><div class="in">
+  <div class="ant"><div><h2>Your studio, on your phone</h2><p>The Studio Gallery app for Android. See today’s shoots, call a lead, add photos and send a client link, wherever you are. It is free to download and uses the same login as the website.</p></div>
+    <div class="get"><a class="gp" href="<?= PLAY_URL ?>" target="_blank" rel="noopener"><img src="assets/img/google-play.png" alt="Get it on Google Play" width="646" height="250" loading="lazy"></a>
+      <div class="gqr"><img src="assets/img/qr-app.svg" alt="QR code that opens the app in Google Play" width="112" height="112" loading="lazy"><span>Or scan with your phone</span></div></div></div>
+  <ul class="phs" tabindex="0" aria-label="Screens of the app, with sample data"><?php foreach (['gals' => ['Galleries', 'every wedding with its cover photo'], 'sel' => ['Album selections', 'the photos each couple chose'], 'home' => ['Today', 'calendar with the shoots of today and tomorrow'], 'shoots' => ['Shoots', 'the month with places and team'], 'money' => ['Payments', 'booked, received and still to come']] as $f => [$t, $d]): ?><li><div><img src="assets/img/app-<?= $f ?>.webp" alt="App screen: <?= $d ?>" width="560" height="1212" loading="lazy"></div><b><?= $t ?></b></li><?php endforeach ?></ul>
+</div></section>
+<?php endif ?>
+
 <section class="flow dk" id="how"><div class="in">
   <div class="fl"><h2>From the first call to the last payment</h2><p>Seven steps of one wedding, in one login.</p><p class="go"><a class="b sun big" href="app#/register"><?= $start ?></a></p></div>
   <ol id="flow"><li><b>1</b><div><h3>The enquiry comes in</h3><p>From Google, Instagram, JustDial or a gallery you already shared.</p></div></li><li><b>2</b><div><h3>Book the date</h3><p>Write the advance and the functions. Each one goes into the calendar.</p></div></li><li><b>3</b><div><h3>Send the team</h3><p>They see the place and the time, and tell you when they have reached.</p></div></li><li><b>4</b><div><h3>Drop the folders</h3><p>Drag in Haldi, Baraat and Phera together. Add the films to the same gallery.</p></div></li><li><b>5</b><div><h3>The couple taps hearts</h3><p>They choose album photos at home. You get the exact list for Lightroom.</p></div></li><li><b>6</b><div><h3>Send the bill</h3><p>The balance and the bill go on WhatsApp in one tap.</p></div></li><li><b>7</b><div><h3>The next booking comes</h3><p>Guests see your name in the gallery and send an enquiry from there.</p></div></li></ol>
@@ -218,6 +226,7 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
     <details open><summary>Is there really no limit?</summary><p>Yes. Store as many photos, films and weddings as your studio shoots while your plan is active. The price stays the same.</p></details>
     <details><summary>Which files can I upload?</summary><p>Photos such as JPG and HEIC, and videos such as MP4 and MOV. You can drop a complete folder and its sub-folders are kept. A new video takes a few minutes to get ready before it can be played or downloaded.</p></details>
     <details><summary>Can leads from Google and JustDial come in by themselves?</summary><p>Yes. Your booking link goes into your Google Business Profile, Instagram and Facebook, and whoever fills it is in your list. A paid JustDial listing and a Google Ads lead form can send leads automatically after you connect them once. Normal phone calls are not shared by Google or JustDial, so you add those yourself.</p></details>
+    <details><summary>Is there a mobile app?</summary><p>Yes. The Studio Gallery app for Android is on <a href="<?= PLAY_URL ?>" target="_blank" rel="noopener">Google Play</a> and is free to download. Log in with the same account. On an iPhone, open this website in the browser. Your clients do not need the app.</p></details>
     <details><summary>What can my team see?</summary><p>Their shoots, places, times and editing work. They cannot see payments, leads or client numbers. You can close a login at any time.</p></details>
     <details><summary>I do not have a GST number. Can I make bills?</summary><p>Yes. Make a simple bill without GST. If you have a GST number, switch GST on and the tax is worked out for you.</p></details>
     <details><summary>Can I put a full two-hour wedding film on the link?</summary><p>Videos up to 20 minutes and 3 GB play from the storage in your plan. For longer films, connect your own bunny.net account. They bill you directly and we add nothing.</p></details>
