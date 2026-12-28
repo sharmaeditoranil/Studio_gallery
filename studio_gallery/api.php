@@ -231,6 +231,7 @@ function send_studio_image(string $column): void {
         $st = db()->prepare("SELECT $column FROM users WHERE id = ?");
         $st->execute([$g['user_id']]);
         $file = (string)$st->fetchColumn();
+    } elseif (($_GET['q'] ?? '') !== '') { $_GET['t'] = $_GET['q']; $file = (string)q_val("SELECT $column FROM users WHERE id = ?", [quote_by_token()['user_id']]);   // on a quotation
     } elseif (!current_user() && ($h = site_for_host())) $file = (string)q_val("SELECT $column FROM users WHERE id = ?", [$h['user_id']]);   // logo on the studio's own domain
     else $file = (string)require_user()[$column];
     session_write_close();
@@ -1481,7 +1482,7 @@ function route_smug_disconnect(): void {
 // ================================================================= dispatch (at the end, so all constants above are defined)
 // Only these may be opened as a plain address. Everything that changes something needs POST and the page's own key,
 // so a link or picture on another website can never act for a logged-in admin or studio.
-const READ_ROUTES = ['domain_ping', 'me', 'plans', 'dashboard', 'gallery', 'enquiries', 'work', 'leads', 'client', 'shoots', 'team', 'crew', 'money', 'work_csv', 'bill', 'biz', 'films', 'face_todo', 'face_src', 'thumb', 'view', 'download', 'zip', 'selected_txt', 'share', 'studio_logo', 'studio_poster', 'site', 'my_payments', 'pay_info', 'upi_qr',
+const READ_ROUTES = ['domain_ping', 'me', 'plans', 'dashboard', 'gallery', 'enquiries', 'work', 'leads', 'client', 'shoots', 'team', 'crew', 'money', 'work_csv', 'bill', 'quote', 'biz', 'films', 'face_todo', 'face_src', 'thumb', 'view', 'download', 'zip', 'selected_txt', 'share', 'studio_logo', 'studio_poster', 'site', 'my_payments', 'pay_info', 'upi_qr',
     'admin_stats', 'admin_users', 'admin_plans', 'admin_payments', 'admin_payment_proof', 'admin_qr', 'admin_settings', 'admin_sites', 'admin_security', 'smug_connect', 'smug_callback'];
 $r = preg_replace('/[^a-z_]/', '', (string)($_GET['r'] ?? ''));
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -1493,7 +1494,7 @@ try {
     if ($r === 'lead_in') route_lead_in();   // JustDial, Google Ads …: no session, the key in the address decides
 
     // On a studio's own domain only the enquiry forms and its clients' links work; accounts stay on our address
-    if (!in_array($r, ['domain_ping', 'site_enquiry', 'book_send', 'share', 'share_toggle', 'share_submit', 'share_face', 'share_enquiry', 'thumb', 'view', 'download', 'zip', 'studio_logo', 'studio_poster'], true) && ($h = site_for_host())) {
+    if (!in_array($r, ['domain_ping', 'site_enquiry', 'book_send', 'quote_seen', 'quote_accept', 'share', 'share_toggle', 'share_submit', 'share_face', 'share_enquiry', 'thumb', 'view', 'download', 'zip', 'studio_logo', 'studio_poster'], true) && ($h = site_for_host())) {
         if ($h['domain_status'] !== 'live' || preg_match('/^(admin|smug|setup|pay|rz)_|^(register|setup|plans|my_payments|upi_qr)/', $r)) fail('Please open this on our main website.', 404);
         start_session();
         $who = $_SESSION['uid'] ?? 0;
@@ -1502,7 +1503,7 @@ try {
 
     start_session();
     if ($method !== 'POST' && !in_array($r, READ_ROUTES, true)) fail('Unknown request', 404);
-    $publicPost = ['share_toggle', 'share_submit', 'share_face', 'share_enquiry', 'site_enquiry', 'book_send'];                 // client page (share token is the key)
+    $publicPost = ['share_toggle', 'share_submit', 'share_face', 'share_enquiry', 'site_enquiry', 'book_send', 'quote_seen', 'quote_accept'];                 // client page (share token is the key)
     if ($method === 'POST' && !in_array($r, $publicPost, true)) check_csrf();
 
     $fn = 'route_' . $r;

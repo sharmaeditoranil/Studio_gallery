@@ -5,7 +5,7 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/razorpay.php';
 require_once __DIR__ . '/jobs.php';
 
-const SITE_V = '202612282230';
+const SITE_V = '202612282330';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=in.aiphotoflow.studiogallery';
 const APPS_V = '1.0.0';   // version of the computer apps (desktop_app/), the files are in downloads/
 const DOWNLOADS = ['win' => 'downloads/StudioGallery-Windows-Setup.exe', 'mac' => 'downloads/StudioGallery-Mac.dmg'];
@@ -42,7 +42,7 @@ const SITE_FEATURES = [
     'Run your studio' => [
         ['leads', 'Leads and follow-up', 'From Google, Instagram, JustDial', 'M6.500 3.500 9.500 4l1.200 4-2 1.600a12 12 0 0 0 5.700 5.700l1.600-2 4 1.200.500 3c0 1.700-1.300 3-3 3C10 20.500 3.500 14 3.500 6.500c0-1.700 1.300-3 3-3z', 'guests', 'Every enquiry in one list, with the day to call again.', 1],
         ['team', 'Shoots and team', 'Who goes where, and when', 'M5 6h14v14H5zM5 10h14M9 3.500V7M15 3.500V7M9 14.500l2 2 4-4', 'baraat2', 'Give each person a login that shows only their shoots.', 1],
-        ['bills', 'Payments and bills', 'With GST or without', 'M6 3.500h12v17l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', 'wed2', 'Advance, balance and a clean bill, sent on WhatsApp.', 1],
+        ['bills', 'Quotations and bills', 'With payment steps and rules', 'M6 3.500h12v17l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', 'wed2', 'The client accepts your quotation on the phone. The bill is filled from it.', 1],
         ['delivery', 'Delivery dates', 'Photos, films and albums', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', 'wed1', 'Every photo set, film and album has a date and a person.', 1],
         ['website', 'Your own website', 'With your own domain', 'M3 5h18v14H3zM3 9.500h18M6.500 7.300h.01M9 7.300h.01', 'palace', 'Launch a website for your studio, with your own domain if you like.', 0],
         ['app', 'Your own app', 'In your studio’s name', 'M7 3h10v18H7zM11 18h2', 'couple', 'An Android app with your name and logo, as an add-on.', 1],
@@ -219,7 +219,7 @@ function plan_cards(): void {
         elseif ($p['offer_label']) echo '<p class="was">' . h($p['offer_label']) . '</p>';
         echo '<p class="amt">' . money($pr) . '<small> for ' . ($days === 30 ? '30 days' : ($year ? '1 year' : "$days days")) . '</small></p>';
         echo '<p class="note">' . ($save > 0 ? money($save) . ' less than 12 monthly payments.' : ($p['description'] ? h($p['description']) : 'Pay only for the month you need.')) . '</p>';
-        echo '<ul class="inc"><li>Unlimited photos</li><li>Unlimited videos</li><li>Unlimited weddings</li><li>Album selection</li><li>Selfie photo search</li><li>Films on the link</li><li>Your own website</li><li><b>Full CRM included free</b></li><li>Leads, shoots and team</li><li>Payments and bills</li></ul>';
+        echo '<ul class="inc"><li>Unlimited photos</li><li>Unlimited videos</li><li>Unlimited weddings</li><li>Album selection</li><li>Selfie photo search</li><li>Films on the link</li><li>Your own website</li><li><b>Full CRM included free</b></li><li>Leads, shoots and team</li><li>Quotations, payments and bills</li></ul>';
         echo '<a class="b big ' . ($year ? 'sun' : 'dark') . '" href="app#/register">Choose ' . ($year ? 'yearly' : ($days === 30 ? 'monthly' : 'this plan')) . '</a>' . ($trial > 0 ? "<p class=\"free\">Your first $trial days are free.</p>" : '') . '</div>';
     }
     echo '</div>';
@@ -227,7 +227,7 @@ function plan_cards(): void {
     foreach (plans_public('crm') as $p) {
         $pr = (int)$p['price_paise']; $mrp = (int)$p['mrp_paise']; $days = (int)$p['days'];
         echo '<div class="pcard crm"><div><h3>' . h($p['name']) . '</h3><p class="note">For a studio that needs only the CRM. Photo storage, client galleries, films and the website are not in this plan.' . ($p['description'] ? ' ' . h($p['description']) : '') . '</p></div>'
-            . '<ul class="inc"><li>Leads and follow-up</li><li>Leads from Google, Instagram and JustDial</li><li>Shoots and calendar</li><li>Team logins</li><li>Payments and reminders</li><li>Bills, with GST or without</li></ul>'
+            . '<ul class="inc"><li>Leads and follow-up</li><li>Quotations the client can accept</li><li>Leads from Google, Instagram and JustDial</li><li>Shoots and calendar</li><li>Team logins</li><li>Payments and reminders</li><li>Bills, with GST or without</li></ul>'
             . '<div class="cp">' . ($mrp > $pr ? '<p class="was"><s>' . money($mrp) . '</s> <b>' . round((1 - $pr / $mrp) * 100) . '% off</b>' . ($p['offer_label'] ? ' · ' . h($p['offer_label']) : '') . '</p>' : ($p['offer_label'] ? '<p class="was">' . h($p['offer_label']) . '</p>' : ''))
             . '<p class="amt">' . money($pr) . '<small> for ' . (per($days) === 'year' ? '1 year' : "$days days") . '</small></p><a class="b big dark" href="app#/register">Choose CRM only</a></div></div>';
     }

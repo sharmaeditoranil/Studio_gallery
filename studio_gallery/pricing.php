@@ -18,6 +18,7 @@ page_head('Pricing: unlimited storage and studio management | ' . site_name(), '
 <div><dt>Leads and follow-up</dt><dd>From Google, Instagram, Facebook, JustDial and Google Ads, with the day to call again.</dd></div>
 <div><dt>Shoots and team</dt><dd>Who goes where, with a separate login for each person.</dd></div>
 <div><dt>Delivery dates</dt><dd>Photos, films and albums, each with a date and a person.</dd></div>
+<div><dt>Quotations</dt><dd>Functions, price, payment steps and your rules on one page. The client accepts it on the phone.</dd></div>
 <div><dt>Payments and bills</dt><dd>Advance, balance and reminders. Bills with GST or without.</dd></div>
 <div><dt>Your branding</dt><dd>Your logo, poster and contact on every gallery, and a follow screen if you want it.</dd></div>
 <div><dt>QR code and slideshow</dt><dd>For the venue, the album cover and the family TV.</dd></div>
@@ -31,7 +32,7 @@ page_head('Pricing: unlimited storage and studio management | ' . site_name(), '
 <?php if ($trial > 0): ?><details><summary>What happens after the <?= $trial ?> free days?</summary><p>Choose a monthly or yearly plan to continue. We never take money by ourselves. If you do not choose a plan, the same rule as for an ended plan applies (see below).</p></details>
 <?php endif ?><details><summary>Will you take money automatically?</summary><p>No. Each payment is for one period and does not renew by itself. If you pay early, the new days are added to the days you still have.</p></details>
 <details open><summary>What happens to my files when a plan ends?</summary><p><?= end_rule() ?></p></details>
-<?php if ($crm): ?><details><summary>What is the difference between the CRM plan and the others?</summary><p>The CRM plan has leads, shoots, team, payments and bills. It has no photo storage, client galleries, films or website. The other plans have all of it. You can add a plan with storage at any time, and the CRM days you already paid for stay.</p></details>
+<?php if ($crm): ?><details><summary>What is the difference between the CRM plan and the others?</summary><p>The CRM plan has leads, quotations, shoots, team, payments and bills. It has no photo storage, client galleries, films or website. The other plans have all of it. You can add a plan with storage at any time, and the CRM days you already paid for stay.</p></details>
 <details><summary>Can I change from storage to the CRM plan?</summary><p>Yes. Your storage works until its last day and then only the CRM goes on. Photos and videos that are stored then follow the rule above<?= $k ? ": they are deleted $k days after the storage ends" : '' ?>, so download them first. Leads, payments and bills stay.</p></details>
 <?php endif ?><details><summary>Will you remind me before that?</summary><p>Yes. <?= remind_rule() ?></p></details>
 <details><summary>Can I get my money back?</summary><p><?= refund_days() > 0 ? 'Yes, within ' . refund_days() . ' days of paying, if the service is not right for you. ' : '' ?>Read the <a href="refund">cancellation and refund policy</a> and the <a href="terms">terms</a>. Prices are in Indian rupees (INR).</p></details>

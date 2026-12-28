@@ -1,6 +1,7 @@
 <?php
 /** Running a wedding studio: leads, bookings, shoots, team, payments, bills, deliveries, films. Screens: assets/work.js. */
 defined('SG') || exit;
+require_once __DIR__ . '/quote.php';
 
 const WORK_KINDS = ['Edited photos', 'Album', 'Highlight video', 'Full wedding film', 'Reels', 'Teaser', 'Drone video', 'Raw photos and videos', 'Pen drive', 'Photo frame'];
 const WORK_START = ['Edited photos', 'Album', 'Highlight video', 'Full wedding film'];   // put on every new booking
@@ -80,7 +81,7 @@ function studio_base(int $uid): string {
     return $d ? 'https://' . $d : base_url();
 }
 
-const CLIENT_SQL = 'SELECT c.*, (SELECT COALESCE(SUM(amount), 0) FROM receipts r WHERE r.client_id = c.id) AS received, (SELECT MIN(day) FROM shoots s WHERE s.client_id = c.id) AS first_shoot, (SELECT MAX(day) FROM shoots s WHERE s.client_id = c.id) AS last_shoot FROM clients c WHERE c.user_id = ?';
+const CLIENT_SQL = "SELECT c.*, (SELECT COALESCE(SUM(amount), 0) FROM receipts r WHERE r.client_id = c.id) AS received, (SELECT MIN(day) FROM shoots s WHERE s.client_id = c.id) AS first_shoot, (SELECT MAX(day) FROM shoots s WHERE s.client_id = c.id) AS last_shoot, (SELECT CASE WHEN q.accepted_at > 0 THEN 'yes' WHEN q.seen_at > 0 THEN 'open' ELSE 'sent' END FROM quotes q WHERE q.client_id = c.id) AS quote FROM clients c WHERE c.user_id = ?";
 function client_out(array $c): array {
     unset($c['ext_key'], $c['user_id'], $c['enquiry_id']);
     $c = ints($c, ['id', 'budget', 'total', 'seen', 'gallery_id', 'booked_at', 'created_at', 'updated_at', 'received', 'auto']);
@@ -162,7 +163,7 @@ function route_client(): void {
         'deliveries' => array_map(fn($d) => ints(['id' => $d['id'], 'kind' => $d['kind'], 'due' => $d['due'], 'state' => $d['state'], 'done_day' => $d['done_day'], 'member_id' => $d['member_id'], 'member' => $d['member']], ['id', 'member_id']), q_all('SELECT d.*, t.name AS member FROM deliveries d LEFT JOIN team t ON t.id = d.member_id WHERE d.client_id = ? ORDER BY d.id', [$id])),
         'log' => array_map(fn($l) => ['at' => (int)$l['at'], 'text' => $l['text']], q_all('SELECT at, text FROM client_log WHERE client_id = ? ORDER BY id DESC LIMIT 200', [$id])),
         'gallery' => $g, 'galleries' => array_map(fn($x) => ints($x, ['id']), q_all('SELECT id, title FROM galleries WHERE user_id = ? ORDER BY id DESC LIMIT 500', [$u['id']])),
-        'bill' => $b ? ['no' => bill_no($b), 'day' => $b['day'], 'total' => (int)$b['total'], 'gst' => (int)$b['gst'] === 1, 'url' => bill_url($b)] : null] + lists_out((int)$u['id']));
+        'bill' => $b ? ['no' => bill_no($b), 'day' => $b['day'], 'total' => (int)$b['total'], 'gst' => (int)$b['gst'] === 1, 'url' => bill_url($b)] : null, 'quote' => ($q = quote_of($id, (int)$u['id'])) ? quote_brief($q) : null] + lists_out((int)$u['id']));
 }
 
 /** New lead, new booking, or changed details. */
@@ -191,6 +192,7 @@ function route_client_save(): void {
 function book_client(array $u, array $c, int $advance, string $mode): void {
     $id = (int)$c['id'];
     if ($c['stage'] !== 'booked') { q_run("UPDATE clients SET stage = 'booked', booked_at = ?, follow_at = '', lost_why = '' WHERE id = ?", [time(), $id]); client_log($id, 'Booked for ' . rupees((int)$c['total'])); }
+    quote_to_booking($u, $c);
     if ($c['event_date'] !== '' && !q_val('SELECT 1 FROM shoots WHERE client_id = ?', [$id])) q_run('INSERT INTO shoots (user_id, client_id, name, day, place) VALUES (?, ?, ?, ?, ?)', [$u['id'], $id, $c['event'] ?: 'Wedding', $c['event_date'], $c['place']]);
     if (!q_val('SELECT 1 FROM deliveries WHERE client_id = ?', [$id])) foreach (WORK_START as $k) q_run('INSERT INTO deliveries (user_id, client_id, kind) VALUES (?, ?, ?)', [$u['id'], $id, $k]);
     if ($advance > 0) { q_run('INSERT INTO receipts (user_id, client_id, amount, day, mode, note) VALUES (?, ?, ?, ?, ?, ?)', [$u['id'], $id, $advance, date('Y-m-d'), $mode, 'Advance']); client_log($id, 'Advance ' . rupees($advance) . ($mode !== '' ? " by $mode" : '')); }
@@ -395,12 +397,12 @@ function bill_sum(array $b): array {
 function route_bill(): void {
     $u = work_user(); $c = own_client($u, int_in('id')); $z = biz_of((int)$u['id']); $b = q_one('SELECT * FROM bills WHERE client_id = ? AND user_id = ? AND cancelled = 0 ORDER BY id DESC LIMIT 1', [$c['id'], $u['id']]);
     out(['client' => client_out($c), 'today' => date('Y-m-d'), 'states' => GST_STATES, 'biz' => biz_out($z), 'studio' => $u['studio_name'] ?: $u['name'],
-        'bill' => $b ? ['id' => (int)$b['id'], 'no' => bill_no($b), 'day' => $b['day'], 'gst' => (int)$b['gst'], 'rate' => (int)$b['rate'], 'incl' => (int)$b['incl'], 'items' => json_decode($b['items'], true), 'discount' => (int)$b['discount'], 'to_name' => $b['to_name'], 'to_address' => $b['to_address'], 'to_gstin' => $b['to_gstin'], 'to_state' => $b['to_state'], 'note' => $b['note'], 'url' => bill_url($b)] : null,
+        'quote' => $b ? null : quote_to_bill($c, (int)$u['id'], $z['gstin'] !== ''), 'bill' => $b ? ['id' => (int)$b['id'], 'no' => bill_no($b), 'day' => $b['day'], 'gst' => (int)$b['gst'], 'rate' => (int)$b['rate'], 'incl' => (int)$b['incl'], 'items' => json_decode($b['items'], true), 'discount' => (int)$b['discount'], 'to_name' => $b['to_name'], 'to_address' => $b['to_address'], 'to_gstin' => $b['to_gstin'], 'to_state' => $b['to_state'], 'note' => $b['note'], 'url' => bill_url($b)] : null,
         'suggest' => array_map(fn($s) => $s['name'], shoot_rows((int)$u['id'], '', '', (int)$c['id']))]);
 }
 function route_bill_save(): void {
     $u = work_user(true); $uid = (int)$u['id']; $c = own_client($u, int_in('id')); if ($c['stage'] !== 'booked') fail('Mark this lead as booked first.'); $z = biz_of($uid);
-    $items = []; foreach (is_array(input()['items'] ?? null) ? array_slice(input()['items'], 0, 40) : [] as $i) { if (!is_array($i)) continue; $t = mb_substr(trim((string)(is_scalar($i['text'] ?? '') ? $i['text'] ?? '' : '')), 0, 160); $a = (int)round((float)preg_replace('/[^\d.]/', '', (string)(is_scalar($i['amount'] ?? '') ? $i['amount'] ?? '' : ''))); if ($t === '' && !$a) continue; if ($t === '') fail('Please write what the amount is for.'); if ($a > 999999999) fail('This amount is too big.'); $items[] = ['text' => $t, 'amount' => $a]; }
+    $items = lines_in('items');
     if (!$items) fail('Add at least one line to the bill.'); $day = day_in('day') ?: date('Y-m-d'); $gst = int_in('gst') === 1; $gstin = strtoupper(preg_replace('/\s/', '', str_in('to_gstin', 20)));
     if ($gst && $z['gstin'] === '') fail('Add your GST number in Bill details first, or make a bill without GST.', 400, 'BIZ'); if ($gst && $gstin !== '' && !gstin_ok($gstin)) fail('The client’s GST number is not correct. Please check it.');
     $b = ['user_id' => $uid, 'gst' => $gst ? 1 : 0, 'rate' => $gst ? (in_array(int_in('rate'), [5, 12, 18, 28], true) ? int_in('rate') : 18) : 0, 'incl' => $gst && int_in('incl') ? 1 : 0, 'items' => json_encode($items, JSON_UNESCAPED_UNICODE), 'discount' => money_in('discount'), 'to_state' => $gst ? ($gstin !== '' ? substr($gstin, 0, 2) : (isset(GST_STATES[str_in('to_state', 2)]) ? str_in('to_state', 2) : $z['state'])) : '',
@@ -521,5 +523,5 @@ function route_films(): void { $u = work_user(); $g = own_gallery($u, int_in('id
 /** Account deleted: everything of the studio's work goes, and the logins of its team. */
 function work_wipe(int $uid): void {
     q_run("DELETE FROM users WHERE role = 'team' AND id IN (SELECT login_id FROM team WHERE user_id = ?)", [$uid]);
-    foreach (['bills', 'clients', 'team', 'biz'] as $t) q_run("DELETE FROM $t WHERE user_id = ?", [$uid]);   // shoots, payments, notes and deliveries go with the client
+    foreach (['bills', 'quotes', 'clients', 'team', 'biz'] as $t) q_run("DELETE FROM $t WHERE user_id = ?", [$uid]);   // shoots, payments, notes and deliveries go with the client
 }
