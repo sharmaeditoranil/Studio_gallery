@@ -72,7 +72,8 @@ function phone10(string $p): string { return substr(preg_replace('/\D/', '', $p)
 function pick_in(string $k, array $of, string $else): string { $v = str_in($k, 60); return in_array($v, $of, true) ? $v : $else; }
 function ints(array $r, array $keys): array { foreach ($keys as $k) $r[$k] = (int)$r[$k]; return $r; }
 function rupees(int $n): string { $s = (string)abs($n); $l = substr($s, -3); $r = substr($s, 0, -3); return ($n < 0 ? '-' : '') . '₹' . ($r === '' ? '' : preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $r) . ',') . $l; }
-function client_log(int $id, string $text): void { q_run('INSERT INTO client_log (client_id, at, text) VALUES (?, ?, ?)', [$id, time(), mb_substr($text, 0, 600)]); }
+/** Also moves the client to the top of the lists: the latest is always first. */
+function client_log(int $id, string $text): void { q_run('INSERT INTO client_log (client_id, at, text) VALUES (?, ?, ?)', [$id, time(), mb_substr($text, 0, 600)]); q_run('UPDATE clients SET updated_at = ? WHERE id = ?', [time(), $id]); }
 /** Links a client gets: the studio's own domain once it is live, else ours. */
 function studio_base(int $uid): string {
     $d = q_val("SELECT domain FROM sites WHERE user_id = ? AND domain != '' AND domain_status = 'live'", [$uid]);
@@ -113,7 +114,7 @@ function lists_out(int $uid): array { return ['team' => team_rows($uid), 'source
 function route_work(): void {
     $u = work_user(); $uid = (int)$u['id']; $today = date('Y-m-d'); $m = date('Y-m');
     $late = fn(string $d) => $d !== '' && $d < $today;
-    $follow = array_map('client_out', q_all(CLIENT_SQL . " AND c.stage IN ('new', 'talk', 'quote') AND ((c.follow_at != '' AND c.follow_at <= ?) OR c.stage = 'new') ORDER BY c.stage = 'new' DESC, c.follow_at, c.id DESC LIMIT 60", [$uid, $today]));
+    $follow = array_map('client_out', q_all(CLIENT_SQL . " AND c.stage IN ('new', 'talk', 'quote') AND ((c.follow_at != '' AND c.follow_at <= ?) OR c.stage = 'new') ORDER BY c.stage = 'new' DESC, CASE WHEN c.stage = 'new' THEN c.updated_at ELSE 0 END DESC, c.follow_at, c.id DESC LIMIT 60", [$uid, $today]));
     $due = array_map(fn($d) => ints($d, ['id', 'client_id']), q_all("SELECT d.id, d.client_id, d.kind, d.due, d.state, c.name AS client FROM deliveries d JOIN clients c ON c.id = d.client_id WHERE d.user_id = ? AND c.stage = 'booked' AND d.state != 'done' AND d.due != '' AND d.due <= ? ORDER BY d.due LIMIT 40", [$uid, date('Y-m-d', time() + 7 * 86400)]));
     // Money still to come from weddings that are over
     $pay = array_values(array_filter(array_map('client_out', q_all(CLIENT_SQL . " AND c.stage = 'booked' ORDER BY c.event_date", [$uid])), fn($c) => $c['due'] > 0));
@@ -144,7 +145,7 @@ function lead_new(int $uid, array $d, bool $auto = true): int {
 
 function route_leads(): void {
     $u = work_user();
-    $rows = q_all(CLIENT_SQL . " AND (c.stage != 'booked' OR c.booked_at > ?) ORDER BY c.seen, CASE WHEN c.follow_at = '' THEN '9' ELSE c.follow_at END, c.id DESC LIMIT 3000", [$u['id'], time() - 400 * 86400]);
+    $rows = q_all(CLIENT_SQL . " AND (c.stage != 'booked' OR c.booked_at > ?) ORDER BY c.updated_at DESC, c.id DESC LIMIT 3000", [$u['id'], time() - 400 * 86400]);
     q_run('UPDATE clients SET seen = 1 WHERE user_id = ? AND seen = 0', [$u['id']]);
     q_run('UPDATE enquiries SET seen = 1 WHERE user_id = ? AND seen = 0', [$u['id']]);
     out(['clients' => array_map('client_out', $rows), 'today' => date('Y-m-d')] + lists_out((int)$u['id']));
@@ -470,14 +471,14 @@ function bunny(string $method, string $lib, string $key, string $path, $body = n
 }
 function route_bunny_save(): void {
     $u = work_user(true); biz_of((int)$u['id']); if (int_in('off')) { q_run("UPDATE biz SET bunny_lib = '', bunny_key = '' WHERE user_id = ?", [$u['id']]); out(['message' => 'bunny.net disconnected. Films already sent still play.']); }
-    $lib = str_in('lib', 20); $key = str_in('key', 120); if (!preg_match('/^\d{1,12}$/', $lib)) fail('The Library ID has only numbers.'); if (!preg_match('/^[A-Za-z0-9\-]{20,120}$/', $key)) fail('Please copy the complete API key.');
+    require_storage($u); $lib = str_in('lib', 20); $key = str_in('key', 120); if (!preg_match('/^\d{1,12}$/', $lib)) fail('The Library ID has only numbers.'); if (!preg_match('/^[A-Za-z0-9\-]{20,120}$/', $key)) fail('Please copy the complete API key.');
     [$code] = bunny('GET', $lib, $key, '?page=1&itemsPerPage=1'); if ($code === 0) fail('bunny.net did not answer. Please try again.', 502); if ($code !== 200) fail('bunny.net did not accept this. Please copy the Library ID and API key again, both from the same video library.');
     q_run('UPDATE biz SET bunny_lib = ?, bunny_key = ? WHERE user_id = ?', [$lib, $key, $u['id']]); out(['message' => 'bunny.net connected.']);
 }
 function own_film(array $u, int $id): array { $f = q_one('SELECT f.*, g.user_id, g.title AS gallery FROM films f JOIN galleries g ON g.id = f.gallery_id WHERE f.id = ? AND g.user_id = ?', [$id, $u['id']]); if (!$f) fail('Film not found.', 404); return $f; }
 /** Makes the film's place. Short videos then go through the normal upload, long films straight from the browser to bunny.net. */
 function route_film_add(): void {
-    $u = work_user(true); $g = own_gallery($u, int_in('gallery')); $kind = pick_in('kind', FILM_KINDS, 'Other video'); $title = str_in('title', 80) ?: $kind; $size = (float)str_in('size', 20); $secs = max(0, int_in('secs')); $long = $size > FILM_MAX_BYTES || $secs > FILM_MAX_SECS || int_in('bunny') === 1;
+    $u = work_user(); require_storage($u); $g = own_gallery($u, int_in('gallery')); $kind = pick_in('kind', FILM_KINDS, 'Other video'); $title = str_in('title', 80) ?: $kind; $size = (float)str_in('size', 20); $secs = max(0, int_in('secs')); $long = $size > FILM_MAX_BYTES || $secs > FILM_MAX_SECS || int_in('bunny') === 1;
     if ((int)q_val('SELECT COUNT(*) FROM films WHERE gallery_id = ?', [$g['id']]) >= 100) fail('This gallery already has 100 films.'); $z = biz_of((int)$u['id']);
     if ($long && $z['bunny_key'] === '') fail('This film is longer than 20 minutes or bigger than 3 GB. Connect your bunny.net account once, then it can be added.', 409, 'BUNNY');
     if (!$long) { q_run('INSERT INTO films (gallery_id, kind, title, secs, tall, created_at) VALUES (?, ?, ?, ?, ?, ?)', [$g['id'], $kind, $title, $secs, int_in('tall') ? 1 : 0, time()]); out(['id' => (int)db()->lastInsertId()]); }

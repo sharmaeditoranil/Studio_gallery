@@ -11,12 +11,14 @@ ck('no .html or .php in page links', ![...links].some((l) => /\.(html|php)$/.tes
 { const { t } = await get('contact'); ck('support contact is filled in', ['+91 95077 36068', 'wa.me/919507736068', 'support@aiphotoflow.in', '10 AM to 7 PM'].every((x) => t.includes(x))); }
 const db = (q) => execFileSync('sqlite3', [DATA + '/app.sqlite', q]);
 db("INSERT OR REPLACE INTO settings(k,v) VALUES('biz_name','Test <b>Studio</b>'),('biz_address','Line 1\nCity 800001'),('support_phone','9000000000'),('support_email','a@b.co'),('support_whatsapp','09111111111'),('refund_days','3'),('show_phone','0')");
-db('UPDATE plans SET price_paise=12345600, mrp_paise=24999900 WHERE days=365');
+db('UPDATE plans SET price_paise=12345600, mrp_paise=24999900 WHERE days=365 AND kind=\'all\'');
 let r = await get('contact'); ck('contact shows details, escaped', r.t.includes('City 800001') && r.t.includes('Test &lt;b&gt;Studio') && !r.t.includes('<b>Studio</b>') && r.t.includes('wa.me/919111111111'));
 for (const p of pages) ck(p + ' does not show the phone number', !(await get(p)).t.includes('9000000000'));
 db("INSERT OR REPLACE INTO settings(k,v) VALUES('show_phone','1')"); ck('phone shows when admin switches it on', (await get('contact')).t.includes('9000000000'));
 r = await get('refund'); ck('refund days from admin', r.t.includes('within 3 days'));
 r = await get('pricing'); ck('price from admin, Indian format', r.t.includes('₹1,23,456') && r.t.includes('₹2,49,999') && r.t.includes('51% off'), (r.t.match(/₹[\d,]+/g) || []).join(' '));
+ck('CRM only plan: own card, clear price, no storage', (await get('')).t.includes('class="pcard crm"') && r.t.includes('class="pcard crm"') && r.t.includes('₹999') && r.t.includes('for 1 year, without storage'));
+db("UPDATE plans SET active=0 WHERE kind='crm'"); for (const p of ['', 'pricing', 'about', 'terms']) ck(p + ' says nothing about the CRM plan while it is hidden', !/CRM (only|plan)|only the CRM/.test((await get(p)).t)); db("UPDATE plans SET active=1 WHERE kind='crm'");
 r = await get('lib/site.php'); ck('lib file direct access', !r.t.includes('<html'));
 // header buttons follow the real login state
 const me = await fetch(B + '/api.php?r=me'); const ck1 = me.headers.getSetCookie()[0].split(';')[0]; const csrf = (await me.json()).csrf;

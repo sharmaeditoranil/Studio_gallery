@@ -20,7 +20,7 @@ function site_title(array $s): string { return $s['studio_name'] !== '' ? $s['st
 
 /** Launched, not stopped by the admin, and the studio's plan is running. */
 function site_is_public(array $s): bool {
-    return (int)$s['live'] === 1 && (int)$s['blocked'] === 0 && owner_service_on((int)$s['user_id']);
+    return (int)$s['live'] === 1 && (int)$s['blocked'] === 0 && owner_service_on((int)$s['user_id'], true);
 }
 
 function site_photos(int $uid): array {

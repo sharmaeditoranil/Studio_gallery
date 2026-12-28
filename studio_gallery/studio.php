@@ -49,7 +49,7 @@ header('Cache-Control: private, no-cache, must-revalidate');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
-if ($host && $s && !$public && $s['domain_status'] === 'live' && !(int)$s['blocked'] && owner_service_on((int)$s['user_id'])) { header('Location: /' . page_link('app'), true, 302); exit; }   // no website launched: photos and login
+if ($host && $s && !$public && $s['domain_status'] === 'live' && !(int)$s['blocked'] && owner_service_on((int)$s['user_id'], true)) { header('Location: /' . page_link('app'), true, 302); exit; }   // no website launched: photos and login
 if (!$public && !$preview) {
     http_response_code($s ? 503 : 404);
     $t = $s ? site_title($s) : 'Page not found';

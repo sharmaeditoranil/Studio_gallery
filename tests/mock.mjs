@@ -2,7 +2,7 @@
 import http from 'node:http'; import crypto from 'node:crypto';
 const P = 4200, B = `http://127.0.0.1:${P}`;
 export const bytes = (key, n) => { const out = Buffer.alloc(n); let h = crypto.createHash('sha256').update(key).digest(); for (let i = 0; i < n; i += 32) { h.copy(out, i, 0, Math.min(32, n - i)); h = crypto.createHash('sha256').update(h).digest(); } return out; };
-export const SIZES = { p1: 300000, p2: 1234567, p3: 50, v1: 2500000, v2: 800000 };
+export const SIZES = { p1: 300000, p2: 1234567, p3: 50, v1: 2500000, v2: 800000, p5: 4000, p6: 5000, p7: 6000 };
 export function start() {
   return http.createServer((req, res) => {
     const u = new URL(req.url, B); const m = u.pathname.match(/^\/api\/v2\/image\/([a-z0-9]+)(!\w+)?$/);

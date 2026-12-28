@@ -4,7 +4,7 @@ require __DIR__ . '/lib/studio_site.php';
 if (site_for_host()) { require __DIR__ . '/studio.php'; exit; }   // a photographer's own domain
 $trial = (int)setting('trial_days', '0');
 $start = $trial > 0 ? "Start $trial days free" : 'Create your account';
-$month = null; foreach (plans_public() as $p) if ((int)$p['days'] === 30) { $month = money((int)$p['price_paise']); break; }
+$month = null; foreach (plans_public('all') as $p) if ((int)$p['days'] === 30) { $month = money((int)$p['price_paise']); break; }
 $app = money(((int)setting('app_price') ?: 20000) * 100);
 $wa = wa_url('Hello, I run a wedding studio and want to know more about ' . site_name() . '.');
 // Sample albums on the shelf: couple, cover photo, inside left photo, four functions for the right page, spine colour
@@ -223,7 +223,7 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
 </div></section>
 
 <section class="price" id="pricing">
-  <div class="in"><div class="phd"><h2>One price for every wedding you shoot</h2><p><?= $trial > 0 ? "Use everything free for $trial days, then choose a month or a year." : 'Choose a month or a year.' ?> Storage, leads, team, bills and your website are in every plan.</p><p><a href="refund">Cancellation and refund policy</a></p></div><?php plan_cards(); ?></div>
+  <div class="in"><div class="phd"><h2>One price for every wedding you shoot</h2><p><?= $trial > 0 ? "Use everything free for $trial days, then choose a month or a year." : 'Choose a month or a year.' ?> Storage, leads, team, bills and your website come together. <?= h(crm_line()) ?></p><p><a href="refund">Cancellation and refund policy</a></p></div><?php plan_cards(); ?></div>
 </section>
 
 <section class="faq">
@@ -237,7 +237,8 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
     <details><summary>Can I put a full two-hour wedding film on the link?</summary><p>Videos up to 20 minutes and 3 GB play from the storage in your plan. For longer films, connect your own bunny.net account. They bill you directly and we add nothing.</p></details>
     <details><summary>Does my client need an account?</summary><p>No. The link is enough to view, select and, if you allow it, download.</p></details>
     <details><summary>What if my internet stops during an upload?</summary><p>Add the same folder again. Files that are already in the gallery are skipped, so only the rest are sent.</p></details>
-    <details><summary>How do I pay?</summary><p><?= pay_mode() === 'razorpay' ? 'Online by UPI, card, net banking or wallet through Razorpay. The plan starts as soon as the payment succeeds.' : 'Scan our UPI QR with any UPI app and send the payment details. The plan starts after we check the payment.' ?> More answers are on the <a href="pricing">pricing page</a>.</p></details>
+<?php if (plans_public('crm')): ?>    <details><summary>Can I take only the CRM, without storage?</summary><p>Yes. The CRM plan has leads, shoots, team, payments and bills. It has no photo storage, client galleries, films or website. You can add storage later and keep all your leads and bookings.</p></details>
+<?php endif ?>    <details><summary>How do I pay?</summary><p><?= pay_mode() === 'razorpay' ? 'Online by UPI, card, net banking or wallet through Razorpay. The plan starts as soon as the payment succeeds.' : 'Scan our UPI QR with any UPI app and send the payment details. The plan starts after we check the payment.' ?> More answers are on the <a href="pricing">pricing page</a>.</p></details>
   </div></div>
 </section>
 

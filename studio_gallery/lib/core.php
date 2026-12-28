@@ -238,6 +238,15 @@ function db(): PDO {
         }
         $pdo->exec("INSERT OR REPLACE INTO settings (k, v) VALUES ('yearly_plan_v1', '1')");
     }
+    // Plans of two kinds: 'all' = studio management and storage, 'crm' = studio management only
+    foreach (["ALTER TABLE plans ADD COLUMN kind TEXT NOT NULL DEFAULT 'all'", 'ALTER TABLE users ADD COLUMN storage_until INTEGER NOT NULL DEFAULT 0', "ALTER TABLE users ADD COLUMN notice_crm TEXT NOT NULL DEFAULT ''"] as $sql) {
+        try { $pdo->exec($sql); } catch (Throwable $e) {}
+    }
+    // One time: the CRM only plan (₹999 / 365 days). Admin can edit or hide it later.
+    if (!$pdo->query("SELECT 1 FROM settings WHERE k = 'crm_plan_v1'")->fetchColumn()) {
+        $pdo->exec("INSERT INTO plans (name, price_paise, days, storage, description, active, sort, kind) SELECT 'CRM only', 99900, 365, 'No storage', '', 1, 3, 'crm' WHERE NOT EXISTS (SELECT 1 FROM plans WHERE kind = 'crm')");
+        $pdo->exec("INSERT OR REPLACE INTO settings (k, v) VALUES ('crm_plan_v1', '1')");
+    }
     // Plan reminders and deleting files some days after a plan ends (lib/jobs.php)
     foreach (['ALTER TABLE users ADD COLUMN purge_at INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE users ADD COLUMN purged_at INTEGER NOT NULL DEFAULT 0', "ALTER TABLE users ADD COLUMN notice TEXT NOT NULL DEFAULT ''"] as $sql) {
         try { $pdo->exec($sql); } catch (Throwable $e) {}
@@ -512,28 +521,48 @@ function plan_active(array $u): bool {
     return $u['role'] === 'admin' || (int)$u['plan_expires_at'] > time();
 }
 
+/**
+ * When the storage part ends: galleries, films, client links and the studio's website.
+ * 0 in storage_until = together with the plan. Buying a CRM plan gives it a date of its own, which that plan never moves.
+ */
+function storage_end(array $u): int { return (int)$u['storage_until'] ?: (int)$u['plan_expires_at']; }
+const STORAGE_END = 'CAST(CASE WHEN storage_until > 0 THEN storage_until ELSE plan_expires_at END AS INTEGER)';   // CAST: values sent with execute() are text, and SQLite would not compare them as numbers
+
+function storage_on(array $u): bool {
+    return $u['role'] === 'admin' || storage_end($u) > time();
+}
+
 /** Plan over = service stops (client links pause). Nothing is deleted: the owner can still log in, see and download. */
-function owner_service_on(int $ownerId): bool {
+function owner_service_on(int $ownerId, bool $storage = false): bool {
     static $cache = [];
     if (!isset($cache[$ownerId])) {
-        $st = db()->prepare('SELECT role, status, plan_expires_at FROM users WHERE id = ?');
+        $st = db()->prepare('SELECT role, status, plan_expires_at, storage_until FROM users WHERE id = ?');
         $st->execute([$ownerId]);
         $o = $st->fetch();
-        $cache[$ownerId] = $o && $o['status'] === 'active' && ($o['role'] === 'admin' || (int)$o['plan_expires_at'] > time());
+        $ok = $o && $o['status'] === 'active';
+        $cache[$ownerId] = [$ok && plan_active($o), $ok && storage_on($o)];
     }
-    return $cache[$ownerId];
+    return $cache[$ownerId][$storage ? 1 : 0];
 }
 
 function require_plan(array $u): void {
     if (!plan_active($u)) fail('Your plan is not active. Please buy or renew a plan to upload.', 402, 'PLAN');
 }
 
+/** Galleries, uploads, films and the website: not for an account that has the CRM only. */
+function require_storage(array $u): void {
+    if (storage_on($u)) return;
+    require_plan($u);
+    fail('Your account has the CRM only. Photo storage, films and the website are not part of it.', 402, 'STORAGE');
+}
+
 function public_user(array $u): array {
-    if ($u['role'] === 'team') return ['id' => (int)$u['id'], 'name' => $u['name'], 'role' => 'team', 'phone' => $u['phone'], 'email' => '', 'plan_active' => true, 'plan_expires_at' => 0];
+    if ($u['role'] === 'team') return ['id' => (int)$u['id'], 'name' => $u['name'], 'role' => 'team', 'phone' => $u['phone'], 'email' => '', 'plan_active' => true, 'plan_expires_at' => 0, 'storage' => true, 'storage_until' => 0, 'has_files' => false];
     return [
         'id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'], 'role' => $u['role'],
         'studio' => ['name' => $u['studio_name'], 'phone' => $u['studio_phone'], 'insta' => $u['studio_insta'], 'fb' => $u['studio_fb'], 'yt' => $u['studio_yt'], 'follow' => $u['follow_mode'], 'logo' => $u['studio_logo'] !== '' ? substr(md5($u['studio_logo']), 0, 8) : '', 'poster' => $u['studio_poster'] !== '' ? substr(md5($u['studio_poster']), 0, 8) : '', 'enquiry_on' => (int)$u['enquiry_on'] === 1, 'show_email' => (int)$u['show_email'] === 1, 'show_phone' => (int)$u['show_phone'] === 1],
         'new_enquiries' => (int)db()->query('SELECT COUNT(*) FROM clients WHERE seen = 0 AND user_id = ' . (int)$u['id'])->fetchColumn(),
+        'storage' => storage_on($u), 'storage_until' => storage_end($u), 'has_files' => user_has_files((int)$u['id']),
         'plan_active' => plan_active($u), 'plan_expires_at' => (int)$u['plan_expires_at'], 'purge_at' => (int)$u['purge_at'], 'trial' => !$u['plan_id'],
         'plan_name' => $u['plan_id'] ? (string)db()->query('SELECT name FROM plans WHERE id = ' . (int)$u['plan_id'])->fetchColumn() : '',
     ];
@@ -556,14 +585,23 @@ function random_token(int $bytes = 12): string {
     return rtrim(strtr(base64_encode(random_bytes($bytes)), '+/', '-_'), '=');
 }
 
-/** Adds $days to the user's plan (from the current expiry if still active, otherwise from today; $fromToday drops what was left). */
-function extend_plan(int $userId, int $days, ?int $planId = null, bool $fromToday = false): int {
-    $st = db()->prepare('SELECT plan_expires_at FROM users WHERE id = ?');
+/**
+ * Adds $days to the user's plan (from the current expiry if still active, otherwise from today; $fromToday drops what was left).
+ * A full plan adds the days to the CRM and to the storage. A CRM plan adds them to the CRM only: storage days already paid for
+ * stay as they are, and files whose time is over are still deleted on their date.
+ * $kind: 'all' or 'crm'; empty = as the plan says, and for days without a plan what the user has now.
+ */
+function extend_plan(int $userId, int $days, ?int $planId = null, bool $fromToday = false, string $kind = ''): int {
+    $st = db()->prepare('SELECT role, plan_expires_at, storage_until FROM users WHERE id = ?');
     $st->execute([$userId]);
-    $cur = $fromToday ? 0 : (int)$st->fetchColumn();
-    $new = max(time(), $cur) + $days * 86400;
-    if ($planId) db()->prepare('UPDATE users SET plan_expires_at = ?, plan_id = ?, purge_at = 0 WHERE id = ?')->execute([$new, $planId, $userId]);
-    else db()->prepare('UPDATE users SET plan_expires_at = ?, purge_at = 0 WHERE id = ?')->execute([$new, $userId]);
+    $u = $st->fetch() ?: ['role' => 'user', 'plan_expires_at' => 0, 'storage_until' => 0];
+    if ($kind === '' && $planId) { $k = db()->prepare('SELECT kind FROM plans WHERE id = ?'); $k->execute([$planId]); $kind = (string)$k->fetchColumn(); }
+    if ($kind === '' && (int)$u['storage_until'] > 0 && !storage_on($u)) $kind = 'crm';
+    $now = time(); $old = storage_end($u);
+    $new = max($now, $fromToday ? 0 : (int)$u['plan_expires_at']) + $days * 86400;
+    if ($kind === 'crm') $storage = $fromToday ? min($old, $now - 1) ?: 1 : ($old ?: 1);   // 1 = never had storage
+    else { $storage = max($now, $fromToday ? 0 : $old) + $days * 86400; if ($storage >= $new) $storage = 0; }
+    db()->prepare('UPDATE users SET plan_expires_at = ?, storage_until = ?, plan_id = COALESCE(?, plan_id)' . ($kind === 'crm' ? '' : ', purge_at = 0') . ' WHERE id = ?')->execute([$new, $storage, $planId, $userId]);
     return $new;
 }
 

@@ -64,6 +64,13 @@ x = await get(anon, `api.php?r=zip&ids=${[p1, v1].join(',')}&t=tokA&name=c`); z 
 ck('client zip with link', Object.keys(z.out).length === 2);
 x = await get(anon, `api.php?r=zip&ids=${p1}&name=c`); ck('zip without link refused', x.r.status === 404);
 x = await get(other, `api.php?r=zip&ids=${p1}`); ck('zip by another user refused', x.r.status === 404);
+// ---- a selection stays in its folders
+{ const s1 = add('p5', 'IMG_1.jpg', 0, 'Wedding / Haldi'), s2 = add('p6', 'IMG_1.jpg', 0, 'Wedding / Mehndi'), s3 = add('p7', 'IMG_2.jpg', 0, 'Wedding / Haldi'); for (const m of [s1, s2, s3, p1]) db(`INSERT INTO selections (gallery_id, media_id) VALUES (${gid}, ${m})`);
+  x = await get(u, `api.php?r=zip&ids=${[s2, s1, s3].join(',')}&name=Sel`); z = unzip(x.b, 'sel'); ck('selection: every folder separate, same names not mixed', ['Wedding/Haldi/IMG_1.jpg', 'Wedding/Haldi/IMG_2.jpg', 'Wedding/Mehndi/IMG_1.jpg'].every((n) => z.out[n]) && Object.keys(z.out).length === 3, Object.keys(z.out).join(' | '));
+  x = await get(u, `api.php?r=zip&ids=${[s1, s3].join(',')}&name=Sel`); z = unzip(x.b, 'sel1'); ck('selection from one folder keeps the folder', z.out['Wedding/Haldi/IMG_1.jpg'] && z.out['Wedding/Haldi/IMG_2.jpg'], Object.keys(z.out).join(' | '));
+  x = await get(u, `api.php?r=zip&ids=${[s1, s2, s3].join(',')}&in=Wedding&name=W`); z = unzip(x.b, 'in'); ck('opened folder: only the folders inside it', z.out['Haldi/IMG_1.jpg'] && z.out['Mehndi/IMG_1.jpg'], Object.keys(z.out).join(' | '));
+  const t = (await get(u, `api.php?r=selected_txt&id=${gid}`)).b.toString(); ck('file names folder by folder', /=== Wedding \/ Haldi \(2 files\) ===\nIMG_1\.jpg\nIMG_2\.jpg\n\n=== Wedding \/ Mehndi \(1 files\) ===\nIMG_1\.jpg/.test(t) && /Wedding \/ Haldi:\nIMG_1, IMG_2\n/.test(t) && /Not in a folder/.test(t), t);
+  db(`DELETE FROM media WHERE id IN (${s1},${s2},${s3})`); }
 db(`UPDATE galleries SET allow_download=0 WHERE id=${gid}`);
 x = await get(anon, `api.php?r=zip&ids=${p1}&t=tokA`); ck('zip refused when client download is off', x.r.status === 404);
 x = await get(anon, `api.php?r=download&id=${p1}&t=tokA`); ck('single download refused when off', x.r.status === 404);

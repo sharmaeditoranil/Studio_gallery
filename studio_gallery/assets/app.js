@@ -28,6 +28,7 @@
     try {
       if (state.user.role === 'team') { if (page !== 'dashboard') return go('#/dashboard'); await W.crew(); }
       else if (page === 'dashboard') await W.home();
+      else if (crmOnly() && (['selections', 'website', 'addons'].includes(page) || (['galleries', 'g'].includes(page) && !state.user.has_files))) noStorage(page);
       else if (page === 'galleries') await renderDashboard();
       else if (page === 'leads' || page === 'enquiries') await W.leads();
       else if (page === 'lead') await W.client(Number(arg));
@@ -51,32 +52,34 @@
     }
   }
 
-  const W = SG.work({ $app, state, nav: (a) => nav(a), bindNav: () => bindNav(), go: (h) => go(h), again: () => route(), bar: () => expiryBanner() + planBar() });
+  // CRM only: the account has leads, shoots, payments and bills, but no photo storage (its storage time is over or never was)
+  const crmOnly = () => { const u = state.user; return u.role === 'user' && !u.storage && u.storage_until !== u.plan_expires_at; };
+  const W = SG.work({ $app, state, crmOnly, quiet: () => quiet(), nav: (a) => nav(a), bindNav: () => bindNav(), go: (h) => go(h), again: () => route(), bar: () => expiryBanner() + planBar() });
 
   // ------------------------------------------------------------------ layout
   function nav(active) {
     const u = state.user;
     if (SG.app) return appTabs(active);
     const planChip = state.site.own ? '' : u.role === 'admin' ? '<span class="chip gray hide-sm">Admin</span>'
-      : u.plan_active ? `<a href="#/plan" class="chip ok hide-sm"><span class="dot"></span>${u.trial ? 'Free trial' : 'Plan active'} till ${SG.date(u.plan_expires_at)}</a>`
+      : u.plan_active ? `<a href="#/plan" class="chip ok hide-sm"><span class="dot"></span>${crmOnly() ? 'CRM plan' : u.trial ? 'Free trial' : u.storage_until !== u.plan_expires_at ? 'Storage' : 'Plan active'} till ${SG.date(u.storage ? u.storage_until : u.plan_expires_at)}</a>`
       : u.plan_expires_at ? '<a href="#/plan" class="chip sel hide-sm"><span class="dot"></span>Plan expired · Recharge</a>'
       : '<a href="#/plan" class="chip wait hide-sm"><span class="dot"></span>No active plan · Buy now</a>';
     SG.footer(state.site, !state.site.own);
     return SG.header({ site: state.site.name, home: './', user: u, chip: planChip,
-      links: [['#/dashboard', 'Home', active === 'h'], ['#/leads', 'Leads', active === 'l', u.new_enquiries], ['#/shoots', 'Shoots', active === 'c'], ['#/galleries', 'Galleries', active === 'g'], ['#/money', 'Payments', active === 'm'], ...(state.site.own ? [] : [['#/addons', 'Add-ons', active === 'x']])],
-      menu: [['#/account', 'My profile'], ['#/team', 'Team'], ['#/selections', 'Album selections'], ['#/website', 'My website and domain'], ...(state.site.own ? [] : [['#/plan', 'Plan']]), ...(u.role === 'admin' && !state.site.own ? [['admin', 'Admin panel']] : []), ['./', 'Open website']],
+      links: [['#/dashboard', 'Home', active === 'h'], ['#/leads', 'Leads', active === 'l', u.new_enquiries], ['#/shoots', 'Shoots', active === 'c'], ...(crmOnly() && !u.has_files ? [] : [['#/galleries', 'Galleries', active === 'g']]), ['#/money', 'Payments', active === 'm'], ...(state.site.own || crmOnly() ? [] : [['#/addons', 'Add-ons', active === 'x']])],
+      menu: [['#/account', 'My profile'], ['#/team', 'Team'], ...(crmOnly() ? [['#/sources', 'Where leads come from']] : [['#/selections', 'Album selections'], ['#/website', 'My website and domain']]), ...(state.site.own ? [] : [['#/plan', 'Plan']]), ...(u.role === 'admin' && !state.site.own ? [['admin', 'Admin panel']] : []), ['./', 'Open website']],
     });
   }
   // The Android app: five tabs at the bottom, like the other apps on the phone
   function appTabs(active) {
     const t = (k, to, ic, label, c) => `<a href="#/${to}" class="${active === k ? 'on' : ''}"${active === k ? ' aria-current="page"' : ''}>${icon(ic)}${label}${c && active !== k ? `<u>${n(c)}</u>` : ''}</a>`;
-    return `<nav class="atabs" aria-label="Main">${t('h', 'dashboard', 'home', 'Home')}${t('l', 'leads', 'phone', 'Leads', state.user.new_enquiries)}<button type="button" id="aUp" aria-label="Add"><span class="bigf">${icon('plus')}</span></button>${t('c', 'shoots', 'cal', 'Shoots')}${t('g', 'galleries', 'image', 'Galleries')}</nav>`;
+    return `<nav class="atabs" aria-label="Main">${t('h', 'dashboard', 'home', 'Home')}${t('l', 'leads', 'phone', 'Leads', state.user.new_enquiries)}<button type="button" id="aUp" aria-label="Add"><span class="bigf">${icon('plus')}</span></button>${t('c', 'shoots', 'cal', 'Shoots')}${crmOnly() && !state.user.has_files ? t('m', 'money', 'rupee', 'Payments') : t('g', 'galleries', 'image', 'Galleries')}</nav>`;
   }
   // Upload button of the app: inside a gallery it asks for files, everywhere else first for the gallery
   let uploadNext = false;
   async function appUpload() {
     const here = document.getElementById('files'); if (here) return here.click();
-    if (!state.user.plan_active && state.user.role !== 'admin') return toast('Your account is not active right now. Please contact support.', true);
+    if (!state.user.storage) return toast(crmOnly() ? 'Photo storage is not part of your account.' : 'Your account is not active right now. Please contact support.', true);
     const gs = (await api('dashboard')).galleries;
     if (!gs.length) { toast('First make a gallery for the wedding.'); return go('#/galleries'); }
     modal(`<h3>Upload to</h3><div style="margin-top:12px">${gs.map((g) => `<button type="button" class="agal" data-g="${g.id}">${g.cover_id ? `<img loading="lazy" src="api.php?r=thumb&id=${g.cover_id}" alt="">` : `<i>${icon('image')}</i>`}<span><b>${esc(g.title)}</b><small>${count(g.media_count, 'file')}</small></span></button>`).join('')}</div>
@@ -102,8 +105,13 @@
   }
   function expiryBanner() {
     const left = planDaysLeft(), u = state.user;
-    if (quiet()) return u.role === 'admin' || u.plan_active || location.hash === '#/account' ? '' : appAccount();
-    if (left === null || left > 7) return '';
+    if (quiet()) return (crmOnly() && u.has_files ? `<div class="aact off"><b>Photo storage is off</b>Uploads and client links are paused.${u.purge_at ? ` Your files are kept till ${SG.date(u.purge_at)}. Please download them before then.` : ''}</div>` : '') + (u.role === 'admin' || u.plan_active || location.hash === '#/account' ? '' : appAccount());
+    if (left === null) return '';
+    const split = u.storage_until !== u.plan_expires_at, sLeft = Math.ceil((u.storage_until - Date.now() / 1000) / 86400);
+    // Storage and CRM end on different days: one line for each that needs attention
+    if (split) return (u.has_files && sLeft <= 7 ? `<div class="expbar ${u.storage ? '' : 'over'}"><b>Your photo storage ${u.storage ? `ends ${sLeft <= 1 ? 'within a day' : 'in ' + sLeft + ' days'} (${SG.date(u.storage_until)})` : 'ended on ' + SG.date(u.storage_until)}.</b> <span>${u.storage ? '' : 'Uploads and client links are paused. '}${keepLine()}</span><a class="btn sm gold" href="#/plan">Add storage</a></div>` : '')
+      + (left <= 7 ? `<div class="expbar ${u.plan_active ? '' : 'over'}"><b>Your CRM plan ${u.plan_active ? `ends ${left <= 1 ? 'within a day' : 'in ' + left + ' days'} (${SG.date(u.plan_expires_at)})` : 'ended on ' + SG.date(u.plan_expires_at)}.</b> <span>${u.plan_active ? 'Recharge so new leads keep coming in.' : 'You can see everything, but new leads do not come in and nothing can be changed.'} Your leads, payments and bills stay here.</span><a class="btn sm gold" href="#/plan">Recharge now</a></div>` : '');
+    if (left > 7) return '';
     const what = u.trial ? 'free trial' : 'plan';
     const msg = u.plan_active
       ? `<b>Your ${what} ends ${left <= 1 ? 'within a day' : 'in ' + left + ' days'} (${SG.date(u.plan_expires_at)}).</b> <span>Recharge so your client links keep working. ${keepLine()}</span>`
@@ -113,6 +121,13 @@
   function bindNav() {
     const up = document.getElementById('aUp'); if (up) up.onclick = () => (document.getElementById('files') ? appUpload().catch((e) => toast(e.message, true)) : W.plus(() => (SG.app ? appUpload() : go('#/galleries'))));
     document.getElementById('logout')?.addEventListener('click', async () => { await api('logout', {}); await loadMe(); go('#/login'); });
+  }
+  // Galleries, website and the rest of the storage part, opened by an account with the CRM only
+  function noStorage(page) {
+    const what = { website: 'My website and domain', selections: 'Album selections', addons: 'Add-ons' }[page] || 'Galleries';
+    $app.innerHTML = nav('') + band({ title: what, sub: 'This is not part of your CRM account.' }) + `<main class="wrap">${expiryBanner()}<section class="panel nost"><h2>Your account has the CRM</h2><p>Leads, shoots, team, payments and bills are ready to use. Photo storage, client galleries, films and your website are separate.</p>
+      <div class="btnrow">${quiet() ? '' : '<a class="btn gold" href="#/plan">Add unlimited storage</a>'}<a class="btn" href="#/dashboard">Home</a></div></section></main>`;
+    bindNav();
   }
   function planBar() {
     const u = state.user;
@@ -226,8 +241,8 @@
     document.getElementById('findG')?.addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.gcard').forEach((c) => (c.hidden = !c.dataset.name.includes(q))); });
     bindNav();
     const newGallery = () => {
-      if (!state.user.plan_active && SG.app) return toast('Your account is not active right now. Please contact support.', true);
-      if (!state.user.plan_active) { toast('Please buy a plan first.', true); return go('#/plan'); }
+      if (!state.user.storage && SG.app) return toast(crmOnly() ? 'Photo storage is not part of your account.' : 'Your account is not active right now. Please contact support.', true);
+      if (!state.user.storage) { toast(crmOnly() ? 'Your CRM plan has no photo storage. Add storage first.' : 'Please buy a plan first.', true); return go('#/plan'); }
       modal(`<form><h3>New gallery</h3><p class="sub">Give it the event or shoot name.</p>
         <input name="title" required maxlength="60" placeholder="e.g. Rahul &amp; Priya" autofocus>
         <div class="row-end"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Create gallery</button></div></form>`, (d) => {
@@ -284,7 +299,7 @@
     const openable = shown.filter(ready);
     const dl = (m) => ({ ...m, thumb: `api.php?r=thumb&id=${m.id}`, download: `api.php?r=download&id=${m.id}`, view: `api.php?r=view&id=${m.id}` });
     const tab = (k, label, c) => `<a href="#" class="tab ${galleryFilter === k ? 'on' : ''}" data-f="${k}"${galleryFilter === k ? ' aria-current="true"' : ''}>${label} <i>${n(c)}</i></a>`;
-    const canUpload = state.user.plan_active;
+    const canUpload = state.user.storage;
     const shareMsg = `Your photos from "${g.title}" are ready. View, select${g.allow_download ? ' and download' : ''} here: ${j.share_url}`;
     const target = galleryFolder || '';
     const nice = (f) => esc(f.replace(/ \/ /g, ' › '));
@@ -314,7 +329,7 @@
             <span class="bigf" aria-hidden="true">${icon('up')}</span><span class="dt"><b><span class="pc">Drop</span><span class="ph">Add</span> photos, videos or complete folders</b><small>Going into ${target ? `<b>${nice(target)}</b>` : 'the main gallery'}. Folder names are kept.</small>
             <span class="btnrow"><span class="btn pri">Choose files</span><label class="btn">Choose a folder<input type="file" id="dirs" webkitdirectory multiple hidden></label></span></span></label>
             <label class="switch small-switch"><input type="checkbox" id="skipDup" ${localStorage.getItem('sg_skip_dup') === '0' ? '' : 'checked'}> Skip files that are already here</label>`
-            : SG.app ? '<p class="dn" style="padding:14px">You can still see and download your files here.</p>' : '<div class="flash warn">Your plan is not active. <a href="#/plan">Choose a plan</a> to upload.</div>'}
+            : SG.app ? '<p class="dn" style="padding:14px">You can still see and download your files here.</p>' : `<div class="flash warn"><span>${crmOnly() ? 'Your CRM plan has no photo storage. <a href="#/plan">Add storage</a> to upload.' : 'Your plan is not active. <a href="#/plan">Choose a plan</a> to upload.'}</span></div>`}
         </section>
         <section class="dk sh"><h2>Client link</h2>
           <div class="lnk"><input readonly value="${esc(j.share_url)}" id="shareUrl" aria-label="Client link"><button class="btn rnd" id="copy" aria-label="Copy link" title="Copy link">${icon('copy')}</button></div>
@@ -352,7 +367,7 @@
     if (j.films.some((f) => f.state === 'work')) refreshGallerySoon(id, 25000);
     const showQr = () => SG.qr(j.share_url, g.title, state.user.studio.name || state.user.name).catch((e) => toast(e.message, true));
     $('play') && ($('play').onclick = () => SG.slideshow(openable.map(dl), g.title));
-    if ($('dlAll')) $('dlAll').onclick = () => SG.downloadMany(inScope.filter(ready).map(dl), galleryFolder ? g.title + ' - ' + galleryFolder.replace(/ \/ /g, ' - ') : g.title);
+    if ($('dlAll')) $('dlAll').onclick = () => SG.downloadMany(inScope.filter(ready).map(dl), galleryFolder ? g.title + ' - ' + galleryFolder.replace(/ \/ /g, ' - ') : g.title, galleryFolder || '');
     if ($('dlSel')) $('dlSel').onclick = () => SG.downloadMany(selected.map(dl), g.title + ' - Selected');
     const rename = () => modal(`<form><h3>Rename gallery</h3><input name="title" required maxlength="60" value="${esc(g.title)}">
       <div class="row-end"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form>`, (d) => {
@@ -766,25 +781,37 @@
     const manual = info.mode === 'manual';
     const pending = pays.payments.filter((p) => p.status === 'pending');
     const per = (d) => d === 30 ? 'month' : (d === 365 || d === 366) ? 'year' : d + ' days';
-    const monthly = pl.plans.find((p) => p.days === 30);
-    const save = (p) => (monthly && p.days >= 360) ? Math.max(0, Math.round(monthly.price_paise * 12 * p.days / 365) - p.price_paise) : 0;
+    const full = pl.plans.filter((p) => p.kind !== 'crm'), crm = pl.plans.filter((p) => p.kind === 'crm'), monthly = full.find((p) => p.days === 30), split = u.storage_until !== u.plan_expires_at;
+    const save = (p) => (monthly && p.kind !== 'crm' && p.days >= 360) ? Math.max(0, Math.round(monthly.price_paise * 12 * p.days / 365) - p.price_paise) : 0;
     const stChip = (p) => p.status === 'paid' ? '<span class="chip ok">Paid</span>' : p.status === 'pending' ? '<span class="chip wait">Waiting for approval</span>'
       : `<span class="chip sel" title="${esc(p.reject_reason || '')}">Rejected${p.reject_reason ? ': ' + esc(p.reject_reason) : ''}</span>`;
     const what = u.trial ? 'free trial' : esc(u.plan_name || 'plan');
-    const line = u.role === 'admin' ? 'You are the admin, no plan needed.' : u.plan_active ? `Your ${what} is active till <b>${SG.date(u.plan_expires_at)}</b>. New days are added to what is left.`
+    const line = u.role === 'admin' ? 'You are the admin, no plan needed.'
+      : split && u.storage ? `CRM and photo storage till <b>${SG.date(u.storage_until)}</b>, then the CRM only, till <b>${SG.date(u.plan_expires_at)}</b>.`
+      : split && u.plan_active ? `Your CRM plan is active till <b>${SG.date(u.plan_expires_at)}</b>. Photo storage is not part of it.`
+      : split ? `Your CRM plan ended on <b>${SG.date(u.plan_expires_at)}</b>. Your leads, payments and bills are still here.`
+      : u.plan_active ? `Your ${what} is active till <b>${SG.date(u.plan_expires_at)}</b>. New days are added to what is left.`
       : u.plan_expires_at ? `Your ${what} ended on <b>${SG.date(u.plan_expires_at)}</b>. Uploads and client links are paused.` : 'Choose a plan to start uploading.';
     const canPay = manual ? info.upi_id || info.has_qr : state.site.payments_ready;
+    // What a CRM plan does to storage that is running now, said before paying
+    const crmNote = u.role === 'admin' ? '' : u.storage ? `Your photo storage does not get longer. It ends on ${SG.date(u.storage_until)}${u.has_files && state.site.keep_days ? `, and stored photos are deleted ${state.site.keep_days} days later` : ''}.`
+      : u.has_files ? `Your stored photos are not kept by this plan.${u.purge_at ? ` They are deleted on ${SG.date(u.purge_at)}.` : ''}` : '';
+    const card = (p) => { const only = p.kind === 'crm', yr = !only && p.days >= 360, len = per(p.days);
+      const list = only ? ['Leads and follow-up', 'Leads from Google, Instagram and JustDial', 'Bookings, shoots and calendar', 'Team with separate logins', 'Payments, balance and reminders', 'Bills with GST or without'] : [`${esc(p.storage)} storage`, 'Unlimited photos and videos', 'Album selection and client links', 'Original downloads', 'Complete CRM: leads, shoots, team, bills'];
+      return `<div class="plan ${yr ? 'best' : ''}">
+          <h2>${esc(p.name)}${yr && save(p) ? '<span class="chip">Best price</span>' : ''}</h2>
+          ${p.mrp_paise || p.offer_label ? `<p class="offer">${p.mrp_paise ? `<s>${SG.rupees(p.mrp_paise)}</s> <b>${Math.round((1 - p.price_paise / p.mrp_paise) * 100)}% off</b>` : ''}${p.offer_label ? ` ${esc(p.offer_label)}` : ''}</p>` : ''}
+          <div class="price">${SG.rupees(p.price_paise)}</div><p>for ${len === 'month' ? '30 days' : len === 'year' ? '1 year' : len}${save(p) ? `. ${SG.rupees(save(p))} less than paying monthly` : ''}</p>
+          <ul>${[...list, ...(p.description ? [esc(p.description)] : [])].map((x) => `<li>${icon('check')}${x}</li>`).join('')}${only ? `<li class="no">${icon('close')}No photo storage, galleries or website</li>` : ''}</ul>
+          ${only && crmNote ? `<p class="hint">${crmNote}</p>` : ''}
+          <button class="btn big ${yr ? 'gold' : 'pri'}" data-buy="${p.id}" ${canPay ? '' : 'disabled'}>${only ? 'Choose CRM only' : `${u.storage && !u.trial ? 'Add' : 'Choose'} ${len === 'month' ? 'monthly' : len === 'year' ? 'yearly' : esc(p.name)}`}</button>
+        </div>`; };
     $app.innerHTML = nav('p') + band({ title: 'Your plan', sub: line }) + `<main class="wrap">
       ${u.role !== 'admin' && planDaysLeft() !== null && planDaysLeft() <= 7 && keepLine() ? `<div class="flash warn"><span>${keepLine()}</span></div>` : ''}
       ${pending.length ? `<div class="flash ok">Your <b>${esc(pending[0].plan_name)}</b> request${pending[0].utr ? ` (UTR <b>${esc(pending[0].utr)}</b>)` : ''} is <b>waiting for approval</b>. The plan starts as soon as it is approved.</div>` : ''}
       ${canPay ? '' : '<div class="flash warn">Payment details are not set up yet. Please contact the admin to activate your plan.</div>'}
-      <div class="plans">${pl.plans.map((p) => { const yr = p.days >= 360; return `<div class="plan ${yr ? 'best' : ''}">
-          <h2>${esc(p.name)}${yr && save(p) ? '<span class="chip">Best price</span>' : ''}</h2>
-          ${p.mrp_paise || p.offer_label ? `<p class="offer">${p.mrp_paise ? `<s>${SG.rupees(p.mrp_paise)}</s> <b>${Math.round((1 - p.price_paise / p.mrp_paise) * 100)}% off</b>` : ''}${p.offer_label ? ` ${esc(p.offer_label)}` : ''}</p>` : ''}
-          <div class="price">${SG.rupees(p.price_paise)}</div><p>for ${per(p.days) === 'month' ? '30 days' : per(p.days) === 'year' ? '1 year' : per(p.days)}${save(p) ? `. ${SG.rupees(save(p))} less than paying monthly` : ''}</p>
-          <ul>${[`${esc(p.storage)} storage`, 'Unlimited photos and videos', 'Album selection and client links', 'Original downloads', ...(p.description ? [esc(p.description)] : [])].map((x) => `<li>${icon('check')}${x}</li>`).join('')}</ul>
-          <button class="btn big ${yr ? 'gold' : 'pri'}" data-buy="${p.id}" ${canPay ? '' : 'disabled'}>${u.plan_active && !u.trial ? 'Add' : 'Choose'} ${per(p.days) === 'month' ? 'monthly' : per(p.days) === 'year' ? 'yearly' : esc(p.name)}</button>
-        </div>`; }).join('')}</div>
+      ${full.length ? `${crm.length ? '<h2 class="hh">CRM and unlimited storage</h2>' : ''}<div class="plans">${full.map(card).join('')}</div>` : ''}
+      ${crm.length ? `<h2 class="hh">Only the CRM, without photo storage</h2><div class="plans">${crm.map(card).join('')}</div>` : ''}
       ${pays.payments.length ? `<h2 class="hh">Payment history</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>
         ${pays.payments.map((p) => `<tr><td>${SG.dateTime(p.paid_at || p.created_at)}</td><td>${esc(p.plan_name)}</td><td>${SG.rupees(p.amount_paise)}</td><td>${stChip(p)}</td><td class="sub2">${esc(p.utr ? 'UTR ' + p.utr : (p.payment_id || (p.source === 'upi' ? 'UPI' : p.source)))}</td></tr>`).join('')}
       </tbody></table></div>` : ''}
@@ -800,7 +827,7 @@
   function payManual(plan, info) {
     const amt = (plan.price_paise / 100).toFixed(2);
     const upiLink = info.upi_id ? `upi://pay?pa=${encodeURIComponent(info.upi_id)}&pn=${encodeURIComponent(info.upi_name)}&am=${amt}&cu=INR&tn=${encodeURIComponent(plan.name + ' - ' + state.user.email)}` : '';
-    modal(`<form><h3>Pay ${SG.rupees(plan.price_paise)}</h3><p class="sub">${esc(plan.name)}</p>
+    modal(`<form><h3>Pay ${SG.rupees(plan.price_paise)}</h3><p class="sub">${esc(plan.name)}${plan.kind === 'crm' ? '. Without photo storage.' : ''}</p>
       <div class="upibox">
         ${info.has_qr ? `<img src="api.php?r=upi_qr&v=${Date.now()}" alt="UPI QR" class="upiqr">` : ''}
         <div><p><b>1.</b> Scan the QR with any UPI app (PhonePe, Google Pay, Paytm…)${info.upi_id ? ' or pay to this UPI ID' : ''}.</p>
@@ -854,7 +881,7 @@
     await loadMe();
     const u = state.user;
     const st = u.studio;
-    $app.innerHTML = nav('a') + band({ title: 'My profile', sub: 'Your name, studio and number. All client links update at once.' }) + `<main class="wrap prof">${expiryBanner()}${SG.app ? `${appAccount()}<div class="alist"><a href="#/team">${icon('team')}Team</a><a href="#/website">${icon('camera')}My website and domain</a>${state.site.support_whatsapp ? `<a href="${SG.waLink(state.site.support_whatsapp, 'Hello, I need help with the Studio Gallery app.')}">${icon('chat')}Help on WhatsApp</a>` : ''}<a href="${state.site.main ? esc(state.site.main) + '/' : ''}privacy">${icon('lock')}Privacy policy</a><button type="button" id="logout">${icon('out')}Log out</button></div>` : ''}
+    $app.innerHTML = nav('a') + band({ title: 'My profile', sub: 'Your name, studio and number. All client links update at once.' }) + `<main class="wrap prof">${expiryBanner()}${SG.app ? `${appAccount()}<div class="alist"><a href="#/team">${icon('team')}Team</a>${crmOnly() ? '' : `<a href="#/website">${icon('camera')}My website and domain</a>`}${state.site.support_whatsapp ? `<a href="${SG.waLink(state.site.support_whatsapp, 'Hello, I need help with the Studio Gallery app.')}">${icon('chat')}Help on WhatsApp</a>` : ''}<a href="${state.site.main ? esc(state.site.main) + '/' : ''}privacy">${icon('lock')}Privacy policy</a><button type="button" id="logout">${icon('out')}Log out</button></div>` : ''}
       <form id="sf"><section class="panel pa"><h4>Your details</h4>
         <label for="pName">Your name</label><input id="pName" name="name" required maxlength="80" autocomplete="name" value="${esc(u.name)}">
         <label for="pStudio">Studio name</label><input id="pStudio" name="studio_name" maxlength="60" autocomplete="organization" value="${esc(st.name)}" placeholder="${esc(u.name)}">

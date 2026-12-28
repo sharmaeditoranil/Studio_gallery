@@ -31,7 +31,7 @@ j = await admin.post('setup_admin', { code, name: 'Admin', email: 'admin@studio.
   await l.post('admin_user_action', { id: 1, action: 'edit', name: 'Admin', email: 'admin@studio.com', password: '' }); const l2 = new C(); await l2.me(); ck('empty keeps password', (await l2.post('login', { email: 'admin@studio.com', password: 'adminpass2' })).ok); }
 await admin.me();
 await admin.post('admin_settings_save', { trial_days: '0', site_name: 'Sharma Gallery', upi_id: 'x@okhdfc', upi_name: 'Sharma Studio' });
-j = await admin.get('plans'); ck('monthly + yearly plans', j.plans.length === 2 && j.plans[0].price_paise === 79900 && j.plans[1].price_paise === 799900, JSON.stringify(j.plans));
+j = await admin.get('plans'); ck('monthly + yearly plans, CRM only last', j.plans.length === 3 && j.plans[2].kind === 'crm' && j.plans[2].price_paise === 99900 && j.plans[2].days === 365 && j.plans[0].kind === 'all' && j.plans[0].price_paise === 79900 && j.plans[1].price_paise === 799900, JSON.stringify(j.plans));
 j = await anon.me(); ck('default pay mode manual', j.site.pay_mode === 'manual' && j.site.manual_ready);
 const pu = new C(); await pu.me();
 await pu.post('register', { name: 'Plan Toggle', email: 'toggle@x.com', phone: '9000000004', password: 'pass1234' }); await pu.me();
@@ -91,4 +91,35 @@ pv = (await pu.get('plans')).plans.find((p) => p.id === yr.id); ck('no offer whe
 await admin.post('admin_user_action', { id: pid, action: 'block' });
 j = await anon.get('share', { t: 'tok123tok123' }); ck('blocked user links paused', !j.ok);
 rr = await fetch(B + '/lib/core.php'); const t2 = await rr.text(); ck('lib php shows nothing', !t2.includes('<?php') && !t2.includes('function'));
+
+// ---- CRM only plan: leads, shoots and bills, but no storage
+{ const D = 86400, T = () => Math.floor(Date.now() / 1000), near = (a, b) => Math.abs(a - b) < 120, crm = (await admin.get('admin_plans')).plans.find((p) => p.kind === 'crm');
+  let k = 0; const reg = async (n) => { const c = new C(); await c.me(); await c.post('register', { name: n, email: n + '@x.com', phone: '91000000' + String(10 + ++k), password: 'pass1234' }); await c.me(); c.id = db(`SELECT id FROM users WHERE email='${n}@x.com'`); return c; };
+  const give = (c, p, more = {}) => admin.post('admin_user_action', { id: c.id, action: 'activate_plan', plan_id: p.id, ...more }), me = async (c) => (await c.me()).user;
+  const gal = (c, t) => { db(`INSERT INTO galleries (user_id, title, album_key, album_uri, share_token, created_at) VALUES (${c.id}, 'G', 'ak${t}', '/api/v2/album/ak${t}', '${t}', ${T()})`); return db(`SELECT id FROM galleries WHERE share_token='${t}'`); };
+  // bought by UPI, approved by the admin
+  const a = await reg('crmone'); fd = new FormData(); fd.append('plan_id', crm.id); await a.post('pay_manual_submit', fd); const pay = (await admin.get('admin_payments')).payments.find((p) => p.status === 'pending');
+  ck('CRM plan costs ₹999', pay.amount_paise == 99900); await admin.post('admin_payment_review', { id: pay.id, decision: 'approve' });
+  let u = await me(a); ck('CRM on for one year, storage off', u.plan_active && !u.storage && near(u.plan_expires_at, T() + 365 * D), JSON.stringify(u));
+  j = await a.post('client_save', { name: 'Neha', phone: '9000011111' }); ck('CRM: can add a lead', j.ok, JSON.stringify(j)); ck('CRM: team, money, bills open', (await a.get('team')).ok && (await a.get('money')).ok && (await a.get('biz')).ok && (await a.get('work')).ok);
+  const biz = await a.get('biz'); const lk = new URL(biz.biz?.lead_url || biz.lead_url).searchParams.get('key'); const lr = await fetch(`${B}/api.php?r=lead_in&key=${lk}&name=Auto&phone=9000022222&source=Google`); ck('CRM: leads come in by themselves', (await lr.text()) === 'RECEIVED');
+  const no = async (n, r) => { const x = await r; ck('CRM only: no ' + n, !x.ok && x.code === 'STORAGE', JSON.stringify(x)); };
+  await no('new gallery', a.post('gallery_create', { title: 'x' })); const ga = gal(a, 'crmtok000001'); await no('film', a.post('film_add', { gallery: ga, kind: 'Reel', title: 't', size: 1000, secs: 5 })); await no('bunny.net', a.post('bunny_save', { lib: '1', key: 'a'.repeat(30) }));
+  fd = new FormData(); fd.append('gallery_id', ga); fd.append('name', 'a.jpg'); fd.append('chunk', new Blob(['x']), 'a.jpg'); fd.append('index', '0'); fd.append('total', '1'); await no('upload', a.post('upload_chunk', fd));
+  await no('website', a.post('site_launch', { on: 1 })); await no('domain', a.post('site_domain', { domain: 'abcfilms.com' }));
+  j = await anon.get('share', { t: 'crmtok000001' }); ck('CRM only: client link does not open', j.code === 'PAUSED');
+  // adds storage later: CRM days are kept
+  await give(a, mplan); u = await me(a); ck('storage added: 30 days, CRM days kept', u.storage && near(u.storage_until, T() + 30 * D) && near(u.plan_expires_at, T() + 395 * D), JSON.stringify(u)); ck('client link opens again', (await anon.get('share', { t: 'crmtok000001' })).ok);
+  db(`UPDATE users SET storage_until=${T() - 5} WHERE id=${a.id}`); u = await me(a); ck('storage month over: CRM goes on', u.plan_active && !u.storage && u.has_files);
+  // has a full plan, buys the CRM: storage neither longer nor shorter
+  const b = await reg('crmtwo'); await give(b, mplan); await give(b, crm); u = await me(b); ck('full plan then CRM: storage keeps its own last day', u.storage && near(u.storage_until, T() + 30 * D) && near(u.plan_expires_at, T() + 395 * D), JSON.stringify(u));
+  await give(b, crm); ck('CRM bought again does not add storage', near((await me(b)).storage_until, T() + 30 * D)); await give(b, crm, { start: 'today' }); u = await me(b); ck('admin: CRM from today stops storage', !u.storage && near(u.plan_expires_at, T() + 365 * D));
+  await admin.post('admin_user_action', { id: b.id, action: 'extend', days: 10 }); u = await me(b); ck('extra days for a CRM user stay CRM', !u.storage && near(u.plan_expires_at, T() + 375 * D)); await admin.post('admin_user_action', { id: b.id, action: 'extend', days: 10, kind: 'all' }); u = await me(b); ck('admin can give storage days too', u.storage && near(u.storage_until, T() + 10 * D));
+  await admin.post('admin_user_action', { id: b.id, action: 'end_plan' }); u = await me(b); ck('deactivate stops both', !u.storage && !u.plan_active); ck('after it: PLAN message', (await b.post('gallery_create', { title: 'x' })).code === 'PLAN');
+  await give(b, mplan); u = await me(b); ck('full plan again: both end together', u.storage && u.storage_until === u.plan_expires_at && db(`SELECT storage_until FROM users WHERE id=${b.id}`) === '0');
+  // end date by hand
+  const c = await reg('crmthree'); await give(c, crm); const d1 = new Date((T() + 40 * D) * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); j = await admin.post('admin_user_action', { id: c.id, action: 'set_end', date: d1 }); u = await me(c); ck('end date of a CRM user gives no storage', j.ok && u.plan_active && !u.storage);
+  // the admin's plan form
+  j = await admin.post('admin_plan_save', { id: crm.id, kind: 'crm', name: 'CRM only', mrp: '1999', price: '999', offer_label: '', days: 365, storage: 'Unlimited', description: '', active: 1, sort: 3 }); const sp = (await pu.get('plans')).plans.find((p) => p.id === crm.id); ck('CRM plan can be edited, never says storage', j.ok && sp.kind === 'crm' && sp.storage === 'No storage' && sp.mrp_paise === 199900);
+  j = await admin.get('admin_users'); ck('admin list knows the storage date', 'storage_until' in j.users[0]); const cs = db(`SELECT COUNT(*) FROM plans WHERE kind='crm'`); ck('CRM plan was added once', cs === '1'); }
 console.log(`\n${pass} passed, ${failN} failed`);
