@@ -73,3 +73,9 @@ SmugMug के API Terms में "service bureau / application service" चल
 ## Hostinger CDN
 
 `studiogallery` subdomain पर **Hostinger CDN बंद ही रखें**। CDN चालू होने पर upload लगभग 3 गुना धीमा हो जाता है (जाँच: CDN से 0.6 MB/s, सीधे server पर 1.5–2 MB/s)।
+
+## लाइव करना (ऑटो डिप्लॉय)
+
+- `source` ब्रांच: पूरा प्रोजेक्ट। काम और commit यहीं।
+- `main` ब्रांच: सिर्फ़ वेबसाइट की फ़ाइलें। Hostinger इसी को अपने आप `public_html` में डालता है। इसमें हाथ से commit न करें।
+- लाइव करने के लिए: `source` पर commit करके `./publish.sh` चलाएँ।
