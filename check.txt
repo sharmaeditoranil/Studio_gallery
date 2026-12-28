@@ -1,0 +1,19 @@
+installed: Microsoft.Web.WebView2.Core.dll, Microsoft.Web.WebView2.WinForms.dll, StudioGallery.exe, StudioGallery.exe.config, Uninstall.exe, WebView2Loader.dll, WebView2Loader.dll, WebView2Loader.dll
+shortcut: True
+processes after opening twice: 1
+left after uninstall: False, still running: 0
+{
+ "url": "https://studiogallery.in/app",
+ "title": "Studio Gallery",
+ "text": "Studio Gallery\nEvery wedding, in one place\n\nEverything for a wedding studio: leads, shoots, photos, album selection and payments.\n\nUnlimited photos and videos\nP",
+ "ua": "8.0.0.0 Safari/537.36 Edg/158.0.0.0 StudioGalleryDesktop/1.0",
+ "folderSave": "function",
+ "folderPick": true,
+ "api": true
+}
+windows [ 'https://studiogallery.in/pricing', 'https://studiogallery.in/app' ]
+check result: 0
+Error occured during grace period 0x80070490 at No grace timer found.
+Error occured during grace period 0x80070490 at No grace timer found.
+Error occured during grace period 0x80070490 at No grace timer found.
+
