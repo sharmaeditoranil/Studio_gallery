@@ -36,6 +36,9 @@ const ld = JSON.parse((await get('')).t.match(/ld\+json">(.*?)<\/script>/s)[1]);
 // Every item of the Features menu has its place on the home page, and the new parts are there
 { const { t } = await get(''); const at = [...t.matchAll(/href="\.\/#([\w-]+)" data-img="([\w-]+)"/g)]; ck('menu has 18 features', at.length === 18, at.length); for (const [, a, im] of at) { ck('menu #' + a, (t.match(new RegExp(` id="${a}"`, 'g')) || []).length === 1); ck('menu photo ' + a, (await get(`assets/img/${im}.webp`)).s === 200); }
   ck('home says storage first, then all in one', /<h1>Unlimited <mark>storage<\/mark> <span>All in one for wedding studios/.test(t)); ck('storage comes before leads', t.indexOf('id="unlimited"') < t.indexOf('id="leads"'));
+  const inApp = await (await fetch(B + '/index.php', { headers: { 'User-Agent': 'x StudioGalleryApp/1.0.0' } })).text();
+  ck('Google Play link on the website, not inside the app', (t.match(/play\.google\.com\/store\/apps\/details\?id=in\.aiphotoflow\.studiogallery/g) || []).length === 3 && !inApp.includes('id="android"') && !inApp.includes('google-play.png'));
+  for (const f of ['gals', 'sel', 'home', 'shoots', 'money']) ck('app screen ' + f, (await get(`assets/img/app-${f}.webp`)).s === 200);
   ck('app price from settings', t.includes('₹20,000')); }
 ck('share image', (await get('assets/img/share.jpg')).s === 200); r = await get('404.php'); ck('404 page', r.s === 404 && r.t.includes('noindex'));
 for (const p of ['share', 'admin', 'app']) ck(p + ' stays out of search', (await get(p)).t.includes('noindex'));

@@ -18,4 +18,8 @@ unset GIT_INDEX_FILE
 git push -q origin source
 [ "$T" = "$(git rev-parse origin/main^{tree})" ] && { echo "Nothing new to publish"; exit; }
 C=$(printf 'Website: %s\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n' "$(git log -1 --format=%s source)" | git commit-tree "$T" -p origin/main)
-git push origin "$C:refs/heads/main"   # always on top of the last one, never forced, so the pull on the server works
+git push -q origin "$C:refs/heads/main"   # always on top of the last one, never forced, so the pull on the server works
+# Wait for the server. Visiting the home page also makes the website write its .htaccess again (clean addresses need it).
+V=$(grep -oE "SITE_V = '[0-9]+" studio_gallery/lib/site.php | grep -oE '[0-9]+$')
+for i in $(seq 1 45); do curl -s -m 8 https://studiogallery.in/index.php -L | grep -q "site.css?v=$V" && { echo "Live: $V"; exit; }; sleep 2; done
+echo "Sent to GitHub, but the live site does not show $V yet"; exit 1

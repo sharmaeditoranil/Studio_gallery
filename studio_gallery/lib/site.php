@@ -5,7 +5,9 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/razorpay.php';
 require_once __DIR__ . '/jobs.php';
 
-const SITE_V = '202612281700';
+const SITE_V = '202612281800';
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=in.aiphotoflow.studiogallery';
+define('IN_APP', str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'StudioGalleryApp'));   // the page is open inside our Android app
 const POLICY_DATE = '28 December 2026';
 
 function h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
@@ -125,7 +127,7 @@ function page_head(string $title, string $desc, string $here = ''): void {
           <div class="panel" id="feat"><div class="groups"><?php foreach (SITE_FEATURES as $grp => $items): ?><div><h2><?= $grp ?></h2><?php foreach ($items as [$u, $t, $d, $ic, $im, $tx, $new]): ?>
             <a href="./#<?= $u ?>" data-img="<?= $im ?>" data-tx="<?= h($tx) ?>"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="<?= $ic ?>"/></svg></i><span><b><?= $t ?><?= $new ? ' <em>New</em>' : '' ?></b><?= $d ?></span></a><?php endforeach ?></div><?php endforeach ?></div>
             <div class="mcard" id="mcard" aria-hidden="true"><img src="assets/img/guests.webp" alt="" loading="lazy"><div><b>Selfie photo search</b><p>One selfie shows a guest every photo they are in.</p></div></div></div></div>
-        <?php foreach (array_slice(SITE_NAV, 1, null, true) as $u => $t): ?><a href="<?= $u ?>"<?= $u === $here ? ' aria-current="page"' : '' ?>><?= $t ?></a><?php endforeach ?>
+        <?php if (!IN_APP): ?><a href="./#android">App</a><?php endif ?><?php foreach (array_slice(SITE_NAV, 1, null, true) as $u => $t): ?><a href="<?= $u ?>"<?= $u === $here ? ' aria-current="page"' : '' ?>><?= $t ?></a><?php endforeach ?>
       </div>
       <span class="acts"><?php if ($in): ?><a class="b dark" href="app#/login">My galleries</a><?php else: ?><a class="login" href="app#/login">Log in</a><a class="b dark" href="app#/register">Create account</a><?php endif ?></span>
     </nav>
@@ -145,6 +147,7 @@ function page_foot(): void {
       <a class="brand" href="./"><img src="assets/icon.svg?v=<?= SITE_V ?>" alt="" width="36" height="36"><?= h(site_name()) ?></a>
       <p>Unlimited storage, client galleries, leads, shoots and bills, made for wedding photographers and studios.</p>
       <?php if (biz_name() !== site_name()): ?><p>A service by <?= h(biz_name()) ?></p><?php endif ?>
+      <?php if (!IN_APP): ?><a class="gp" href="<?= PLAY_URL ?>" target="_blank" rel="noopener"><img src="assets/img/google-play.png" alt="Get it on Google Play" width="646" height="250" loading="lazy"></a><?php endif ?>
     </div>
     <nav aria-label="Website"><h2>Website</h2><a href="./">Home</a><?php foreach (SITE_NAV as $u => $t): ?><a href="<?= $u ?>"><?= $t ?></a><?php endforeach ?></nav>
     <nav aria-label="Policies"><h2>Policies</h2><?php foreach (SITE_LEGAL as $u => $t): ?><a href="<?= $u ?>"><?= h($t) ?></a><?php endforeach ?></nav>
