@@ -39,9 +39,12 @@ function site_path_url(array $s): string {
     return base_url() . (clean_urls() ? '/s/' : '/studio.php?s=') . $s['slug'];
 }
 
+/** Every studio gets an address like verma-films.studiogallery.in by itself, once the admin has switched that on in Hostinger. */
+function sub_on(): bool { return setting('sub_on') === '1'; }
+
 /** The address to give out: the studio's own domain once it is live. */
 function site_public_url(array $s): string {
-    return $s['domain'] !== '' && $s['domain_status'] === 'live' ? 'https://' . $s['domain'] . '/' : site_path_url($s);
+    return $s['domain'] !== '' && $s['domain_status'] === 'live' ? 'https://' . $s['domain'] . '/' : (sub_on() ? 'https://' . $s['slug'] . '.' . MAIN_HOST . '/' : site_path_url($s));
 }
 
 function clean_slug(string $s): string {
@@ -50,6 +53,7 @@ function clean_slug(string $s): string {
 }
 
 function slug_taken(string $slug, int $uid): bool {
+    if (in_array($slug, ['www', 'app', 'api', 'admin', 'mail', 'email', 'webmail', 'smtp', 'ftp', 'cpanel', 'support', 'help', 'login', 'pay', 'billing', 'blog', 'test'], true)) return true;
     $st = db()->prepare('SELECT 1 FROM sites WHERE slug = ? AND user_id != ?');
     $st->execute([$slug, $uid]);
     return (bool)$st->fetchColumn();
@@ -80,16 +84,23 @@ function request_host(): string {
     return preg_replace('/:\d+$/', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? '')));
 }
 
-/** Studio whose own domain this request came to, or null on our own address. Only domains the admin approved count. */
+/** Studio whose own domain this request came to, or null on our own address. Only domains that are connected count. */
 function site_for_host(): ?array {
     static $s = false;
     if ($s !== false) return $s;
     $h = preg_replace('/^www\./', '', request_host());
-    return $s = $h === '' ? null : site_find("s.domain = ? AND s.domain != '' AND s.domain_status IN ('live', 'off')", [$h]);
+    if ($h === '' || $h === MAIN_HOST || $h === OLD_HOST) return $s = null;
+    if (str_ends_with($h, '.' . MAIN_HOST)) {
+        $s = sub_on() ? site_find('s.slug = ?', [substr($h, 0, -strlen(MAIN_HOST) - 1)]) : null;
+        if ($s) $s['domain_status'] = 'live';
+        return $s;
+    }
+    return $s = site_find("s.domain = ? AND s.domain != '' AND s.domain_status IN ('live', 'off')", [$h]);
 }
 
 /** Our own address, or a part of our own domain, can never be given to a studio. */
 function is_our_domain(string $d): bool {
+    foreach ([MAIN_HOST, substr(OLD_HOST, strpos(OLD_HOST, '.') + 1)] as $own) if ($d === $own || str_ends_with($d, '.' . $own)) return true;
     $host = preg_replace('/^www\./', '', request_host());
     $p = explode('.', $host);
     $n = count($p);
@@ -105,7 +116,18 @@ function server_ips(): array {
     return filter_var($h, FILTER_VALIDATE_IP) ? [$h] : (@gethostbynamel($h) ?: []);
 }
 
-/** Looks at the domain's DNS and, if it points here, its SSL certificate. */
+/** Does https://name open THIS website, with a good certificate? Many websites can share one server address, so the answer must carry our own word. */
+function opens_here(string $name): bool {
+    $ch = curl_init("https://$name/api.php?r=domain_ping");
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS]);
+    return trim((string)curl_exec($ch)) === ping_word();
+}
+function ping_word(): string {
+    if (setting('ping_word') === '') set_setting('ping_word', bin2hex(random_bytes(12)));
+    return setting('ping_word');
+}
+
+/** Looks at the domain's DNS and whether it opens here. As soon as both are right the domain goes live by itself. */
 function domain_check(array $s): array {
     $d = $s['domain'];
     $want = server_ips();
@@ -117,10 +139,15 @@ function domain_check(array $s): array {
     $note = $dns ? '' : (!$okRoot ? ($root ? "$d points to " . $root[0] . ', not to us.' : "No A record found for $d.") : ($www ? "www.$d points to " . $www[0] . ', not to us.' : "No record found for www.$d."));
     $ssl = false;
     if ($dns) {
-        $c = @stream_socket_client("ssl://$d:443", $en, $es, 5, STREAM_CLIENT_CONNECT, stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $d]]));
-        if ($c) { $ssl = true; fclose($c); }
+        $ssl = opens_here($d);
     }
     db()->prepare('UPDATE sites SET domain_dns = ?, domain_ssl = ?, domain_note = ?, domain_checked = ? WHERE user_id = ? AND domain = ?')->execute([(int)$dns, (int)$ssl, $note, time(), $s['user_id'], $d]);
+    if ($ssl) db()->prepare("UPDATE sites SET domain_status = 'live' WHERE user_id = ? AND domain = ? AND domain_status = 'waiting'")->execute([$s['user_id'], $d]);
+    elseif ($dns && $s['domain_status'] === 'waiting' && setting('dom_told') !== $d) {   // the one step that only the owner of the hosting can do
+        set_setting('dom_told', $d);
+        $to = (string)db()->query("SELECT email FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetchColumn();
+        if ($to !== '') after_answer(function () use ($to, $d, $s) { require_once __DIR__ . '/mail.php'; send_mail($to, "Add $d in Hostinger", site_title($s) . " connected the domain $d and its DNS is correct.\n\nIn Hostinger hPanel open this website, then Domains, Parked domains, add $d and switch on SSL. It then goes live by itself.\n\n" . site_name_line()); });
+    }
     return ['dns' => $dns, 'ssl' => $ssl, 'note' => $note];
 }
 

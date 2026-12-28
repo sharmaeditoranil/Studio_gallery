@@ -6,55 +6,71 @@
 
   async function loadMe() {
     const j = await api('me');
+    if (j.move && !SG.app) { location.replace(j.move + '/app' + location.hash); return new Promise(() => {}); }   // the website's new address; the app stays on its own
     SG.csrf = j.csrf; state.user = j.user; state.site = j.site;
     document.title = state.site.name;
+    if (state.site.own) { document.documentElement.classList.toggle('nologo', !state.site.logo); if (state.site.logo) document.documentElement.style.setProperty('--logo', `url("${new URL('api.php?r=studio_logo', location.href).href}")`); }   // the studio's name and logo, not ours
   }
 
   window.addEventListener('hashchange', route);
   loadMe().then(route).catch((e) => ($app.innerHTML = `<div class="loading">${esc(e.message)}</div>`));
 
+  const quiet = () => SG.app || state.site.own;   // no plans or prices in the app and on a studio's own domain
   function go(h) { if (location.hash === h) route(); else location.hash = h; }
 
   async function route() {
     const h = location.hash.replace(/^#\/?/, '');
     const [page, arg] = h.split('/');
+    if (!state.user && state.site.own && page !== 'login') return renderPhotos();
     if (!state.user && page !== 'register') return renderAuth('login');
     if (!state.user) return renderAuth('register');
     if (page === 'login' || page === 'register' || page === '') return go('#/dashboard');
     try {
-      if (page === 'dashboard') await renderDashboard();
+      if (state.user.role === 'team') { if (page !== 'dashboard') return go('#/dashboard'); await W.crew(); }
+      else if (page === 'dashboard') await W.home();
+      else if (page === 'galleries') await renderDashboard();
+      else if (page === 'leads' || page === 'enquiries') await W.leads();
+      else if (page === 'lead') await W.client(Number(arg));
+      else if (page === 'bill') await W.bill(Number(arg));
+      else if (page === 'shoots') await W.shoots();
+      else if (page === 'money') await W.money();
+      else if (page === 'team') await W.team();
+      else if (page === 'sources') await W.sources();
+      else if (page === 'addons' && !quiet()) await W.addons();
       else if (page === 'g') await renderGallery(Number(arg));
       else if (page === 'selections') await renderSelections();
-      else if (page === 'enquiries') await renderEnquiries();
       else if (page === 'website') await SG.websitePage({ $app, nav, bindNav, user: state.user });
-      else if (page === 'plan' && !SG.app) await renderPlan();
+      else if (page === 'plan' && !quiet()) await renderPlan();
       else if (page === 'account') await renderAccount();
       else go('#/dashboard');
       window.scrollTo(0, 0);
     } catch (e) {
       if (e.code === 'LOGIN') { state.user = null; return renderAuth('login'); }
-      $app.innerHTML = nav('') + `<main class="wrap"><div class="flash err">${esc(e.message)}</div><a class="btn" href="#/dashboard">${icon('back')}My galleries</a></main>`;
+      if (state.user.role === 'team') { SG.footer(state.site, false); $app.innerHTML = `<main class="wrap"><div class="flash err">${esc(e.message)}</div><button class="btn" id="logout">Log out</button></main>`; return bindNav(); }
+      $app.innerHTML = nav('') + `<main class="wrap"><div class="flash err">${esc(e.message)}</div><a class="btn" href="#/dashboard">${icon('back')}Home</a></main>`; bindNav();
     }
   }
+
+  const W = SG.work({ $app, state, nav: (a) => nav(a), bindNav: () => bindNav(), go: (h) => go(h), again: () => route(), bar: () => expiryBanner() + planBar() });
 
   // ------------------------------------------------------------------ layout
   function nav(active) {
     const u = state.user;
     if (SG.app) return appTabs(active);
-    const planChip = u.role === 'admin' ? '<span class="chip gray hide-sm">Admin</span>'
+    const planChip = state.site.own ? '' : u.role === 'admin' ? '<span class="chip gray hide-sm">Admin</span>'
       : u.plan_active ? `<a href="#/plan" class="chip ok hide-sm"><span class="dot"></span>${u.trial ? 'Free trial' : 'Plan active'} till ${SG.date(u.plan_expires_at)}</a>`
       : u.plan_expires_at ? '<a href="#/plan" class="chip sel hide-sm"><span class="dot"></span>Plan expired · Recharge</a>'
       : '<a href="#/plan" class="chip wait hide-sm"><span class="dot"></span>No active plan · Buy now</a>';
-    SG.footer(state.site, true);
+    SG.footer(state.site, !state.site.own);
     return SG.header({ site: state.site.name, home: './', user: u, chip: planChip,
-      links: [['#/dashboard', 'My galleries', active === 'g'], ['#/selections', 'Selections', active === 's'], ['#/enquiries', 'Enquiries', active === 'e', u.new_enquiries], ['#/website', 'My website', active === 'w'], ['#/plan', 'Plan', active === 'p']],
-      menu: [['#/account', 'My profile'], ...(u.role === 'admin' ? [['admin', 'Admin panel']] : []), ['./', 'Open website']],
+      links: [['#/dashboard', 'Home', active === 'h'], ['#/leads', 'Leads', active === 'l', u.new_enquiries], ['#/shoots', 'Shoots', active === 'c'], ['#/galleries', 'Galleries', active === 'g'], ['#/money', 'Payments', active === 'm']],
+      menu: [['#/account', 'My profile'], ['#/team', 'Team'], ['#/selections', 'Album selections'], ['#/website', 'My website and domain'], ...(state.site.own ? [] : [['#/addons', 'Add-ons'], ['#/plan', 'Plan']]), ...(u.role === 'admin' && !state.site.own ? [['admin', 'Admin panel']] : []), ['./', 'Open website']],
     });
   }
   // The Android app: five tabs at the bottom, like the other apps on the phone
   function appTabs(active) {
     const t = (k, to, ic, label, c) => `<a href="#/${to}" class="${active === k ? 'on' : ''}"${active === k ? ' aria-current="page"' : ''}>${icon(ic)}${label}${c && active !== k ? `<u>${n(c)}</u>` : ''}</a>`;
-    return `<nav class="atabs" aria-label="Main">${t('g', 'dashboard', 'image', 'Galleries')}${t('s', 'selections', 'heart', 'Selections')}<button type="button" id="aUp" aria-label="Upload"><span class="bigf">${icon('up')}</span></button>${t('e', 'enquiries', 'chat', 'Enquiries', state.user.new_enquiries)}${t(active === 'w' ? 'w' : 'a', 'account', 'face', 'Profile')}</nav>`;
+    return `<nav class="atabs" aria-label="Main">${t('h', 'dashboard', 'home', 'Home')}${t('l', 'leads', 'phone', 'Leads', state.user.new_enquiries)}<button type="button" id="aUp" aria-label="Add"><span class="bigf">${icon('plus')}</span></button>${t('c', 'shoots', 'cal', 'Shoots')}${t('g', 'galleries', 'image', 'Galleries')}</nav>`;
   }
   // Upload button of the app: inside a gallery it asks for files, everywhere else first for the gallery
   let uploadNext = false;
@@ -62,7 +78,7 @@
     const here = document.getElementById('files'); if (here) return here.click();
     if (!state.user.plan_active && state.user.role !== 'admin') return toast('Your account is not active right now. Please contact support.', true);
     const gs = (await api('dashboard')).galleries;
-    if (!gs.length) { toast('First make a gallery for the wedding.'); return go('#/dashboard'); }
+    if (!gs.length) { toast('First make a gallery for the wedding.'); return go('#/galleries'); }
     modal(`<h3>Upload to</h3><div style="margin-top:12px">${gs.map((g) => `<button type="button" class="agal" data-g="${g.id}">${g.cover_id ? `<img loading="lazy" src="api.php?r=thumb&id=${g.cover_id}" alt="">` : `<i>${icon('image')}</i>`}<span><b>${esc(g.title)}</b><small>${count(g.media_count, 'file')}</small></span></button>`).join('')}</div>
       <div class="row-end"><button class="btn" data-close>Cancel</button></div>`, (d) => d.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { d.close(); uploadNext = true; go('#/g/' + b.dataset.g); })));
   }
@@ -86,7 +102,7 @@
   }
   function expiryBanner() {
     const left = planDaysLeft(), u = state.user;
-    if (SG.app) return u.role === 'admin' || u.plan_active || location.hash === '#/account' ? '' : appAccount();
+    if (quiet()) return u.role === 'admin' || u.plan_active || location.hash === '#/account' ? '' : appAccount();
     if (left === null || left > 7) return '';
     const what = u.trial ? 'free trial' : 'plan';
     const msg = u.plan_active
@@ -95,46 +111,56 @@
     return `<div class="expbar ${u.plan_active ? '' : 'over'}">${msg}<a class="btn sm gold" href="#/plan">Recharge now</a></div>`;
   }
   function bindNav() {
-    if (SG.app) document.getElementById('aUp').onclick = () => appUpload().catch((e) => toast(e.message, true));
+    const up = document.getElementById('aUp'); if (up) up.onclick = () => (document.getElementById('files') ? appUpload().catch((e) => toast(e.message, true)) : W.plus(() => (SG.app ? appUpload() : go('#/galleries'))));
     document.getElementById('logout')?.addEventListener('click', async () => { await api('logout', {}); await loadMe(); go('#/login'); });
   }
   function planBar() {
     const u = state.user;
-    if (SG.app || u.role === 'admin' || u.plan_active || u.plan_expires_at) return '';
+    if (quiet() || u.role === 'admin' || u.plan_active || u.plan_expires_at) return '';
     return `<div class="planbar expired"><b>${u.plan_expires_at ? 'Your plan has expired.' : 'Choose a plan to start uploading.'}</b>
       <span class="muted">You can still see and download your files. Uploading and new galleries need an active plan.</span><div class="sp"></div>
       <a class="btn gold" href="#/plan">See plans</a></div>`;
   }
 
   // ------------------------------------------------------------------ login / register / forgot
+  // A studio's own domain or app, not logged in: the client's photos first, the studio's login next to it
+  function renderPhotos() {
+    let L = []; try { L = JSON.parse(localStorage.getItem('sg_opened') || '[]'); } catch { L = []; }
+    SG.footer(state.site, false);
+    $app.innerHTML = `<main class="fol"><div>${state.site.logo ? '<img class="slogo" src="api.php?r=studio_logo" alt="">' : `<span class="savatar">${esc(SG.initials(state.site.name))}</span>`}<h1>${esc(state.site.name)}</h1><p>${L.length ? 'Your photos and films' : 'Open the link that the studio sent you, or paste it here.'}</p>
+      ${L.length ? `<div class="fols">${L.map((g) => `<a href="share?t=${encodeURIComponent(g.t)}">${esc(g.title)}<span>Open</span></a>`).join('')}</div>` : ''}<form id="pl" class="wf" style="text-align:left"><label>Link from the studio<input name="l" required autocapitalize="none" spellcheck="false" placeholder="https://"></label><button class="btn pri" style="margin-top:12px">Open my photos</button></form>
+      <p style="margin-top:22px"><a href="#/login">Studio and team login</a></p></div></main>`;
+    document.getElementById('pl').addEventListener('submit', (e) => { e.preventDefault(); const t = (e.target.l.value.match(/[?&]t=([\w-]{8,40})/) || e.target.l.value.trim().match(/^([\w-]{12,40})$/) || [])[1]; if (!t) return toast('This is not a photo link. Please copy the complete link.', true); location.href = 'share?t=' + encodeURIComponent(t); });
+  }
+
   function renderAuth(mode) {
-    const reg = mode === 'register';
+    const reg = mode === 'register' && !state.site.own, own = state.site.own;
     SG.footer(state.site, false);
     $app.innerHTML = `<div class="auth">
       <div class="auth-hero"><a class="logo light" href="./"><i></i>${esc(state.site.name)}</a>
-        <div><h2>Every wedding, in <mark>one place</mark></h2>
-        <p>Unlimited storage made only for wedding studios. Keep every function, share one private link and get the album selection back.</p>
-        <ul><li>Unlimited photos and videos</li><li>Private client links</li><li>Album selection on the phone</li></ul></div>
+        <div><h2>${own ? esc(state.site.name) : 'Every wedding, in <mark>one place</mark>'}</h2>
+        <p>${own ? 'Leads, shoots, photos and payments of your studio in one place.' : 'Everything for a wedding studio: leads, shoots, photos, album selection and payments.'}</p>
+        <ul ${own ? 'hidden' : ''}><li>Unlimited photos and videos</li><li>Private client links</li><li>Album selection on the phone</li></ul></div>
         <div class="auth-pile" aria-hidden="true"><i></i><i></i><i></i></div></div>
       <div class="auth-side"><div class="auth-box">
         <h1>${reg ? 'Create your account' : 'Welcome back'}</h1>
-        <p class="sub">${reg ? `${state.site.trial_days && !SG.app ? `Free for ${state.site.trial_days} days. ` : ''}Takes less than a minute.` : 'Log in with your email and password.'}</p>
-        <div class="seg"><a href="#/login" class="${reg ? '' : 'on'}">Log in</a><a href="#/register" class="${reg ? 'on' : ''}">Create account</a></div>
+        <p class="sub">${reg ? `${state.site.trial_days && !SG.app ? `Free for ${state.site.trial_days} days. ` : ''}Takes less than a minute.` : 'Studios use their email. Team members use their mobile number.'}</p>
+        <div class="seg" ${own ? 'hidden' : ''}><a href="#/login" class="${reg ? '' : 'on'}">Log in</a><a href="#/register" class="${reg ? 'on' : ''}">Create account</a></div>
         <div id="err"></div>
         <form id="f">
           ${reg ? `<label>Full name</label><input name="name" required maxlength="80" placeholder="e.g. Rahul Verma" autocomplete="name">
           <label>Studio name</label><input name="studio_name" maxlength="60" placeholder="Shown to your clients" autocomplete="organization">
           <label>Mobile number</label><input name="phone" required inputmode="tel" maxlength="15" placeholder="10-digit mobile" autocomplete="tel">` : ''}
-          <label>Email</label><input name="email" type="email" required placeholder="you@example.com" autocomplete="email">
+          ${reg ? '<label>Email</label><input name="email" type="email" required placeholder="you@example.com" autocomplete="email">' : '<label>Email or mobile number</label><input name="email" required maxlength="120" autocapitalize="none" spellcheck="false" placeholder="you@example.com" autocomplete="username">'}
           <label>Password</label><input name="password" type="password" required minlength="${reg ? 8 : 6}" placeholder="${reg ? 'At least 8 characters' : 'Your password'}" autocomplete="${reg ? 'new-password' : 'current-password'}">
           ${reg ? '<label>Confirm password</label><input name="password2" type="password" required minlength="8" placeholder="Type password again" autocomplete="new-password">' : ''}
           <label class="showpw"><input type="checkbox" data-showpw> Show password</label>
           <button class="btn pri block">${reg ? 'Create account' : 'Log in'}</button>
         </form>
         ${reg ? '' : '<p class="note"><a href="#" id="forgot">Forgot password?</a></p>'}
-        <p class="note">${reg ? 'Already have an account? <a href="#/login">Log in</a>' : 'New here? <a href="#/register">Create an account</a>'}</p>
+        <p class="note">${reg ? 'Already have an account? <a href="#/login">Log in</a>' : own ? '<a href="#/">Open photos as a client</a>' : 'New here? <a href="#/register">Create an account</a>'}</p>
         ${reg ? '<p class="note">By creating an account you agree to the <a href="terms">Terms</a> and <a href="privacy">Privacy Policy</a>.</p>' : ''}
-        <p class="legal"><a href="./">Home</a><a href="terms">Terms</a><a href="privacy">Privacy</a><a href="refund">Refunds</a><a href="contact">Contact</a></p>
+        <p class="legal" ${own ? 'hidden' : ''}><a href="./">Home</a><a href="terms">Terms</a><a href="privacy">Privacy</a><a href="refund">Refunds</a><a href="contact">Contact</a></p>
       </div></div></div>`;
     const f = document.getElementById('f');
     f.addEventListener('submit', async (e) => {
@@ -185,7 +211,7 @@
     gs.forEach((g) => { t.photos += g.photo_count; t.videos += g.video_count; if (g.media_count && !g.submitted_at) t.waiting++; });
     const facts = [t.photos ? count(t.photos, 'photo') : '', t.videos ? count(t.videos, 'video') : '', t.waiting ? `${n(t.waiting)} waiting for the client` : ''].filter(Boolean).join(', ');
     const covers = gs.filter((g) => g.cover_id).slice(0, 3).map((g) => `api.php?r=thumb&z=m&id=${g.cover_id}`);
-    $app.innerHTML = nav('g') + band({ title: 'My galleries', sub: gs.length ? `${count(gs.length, 'gallery', 'galleries')}${facts ? '. ' + facts + '.' : ''}` : `Welcome, ${esc(state.user.name)}. Make one gallery for each wedding.`,
+    $app.innerHTML = nav('g') + band({ title: 'Galleries', sub: gs.length ? `${count(gs.length, 'gallery', 'galleries')}${facts ? '. ' + facts + '.' : ''}` : `Welcome, ${esc(state.user.name)}. Make one gallery for each wedding.`,
       actions: `<button class="btn gold big" id="newg">${icon('plus')}New gallery</button>`, photos: covers.length === 3 ? covers : ['haldi2', 'mehndi2', 'wed1'].map((x) => `assets/img/${x}.webp`) }) + `<main class="wrap">
       ${expiryBanner()}${planBar()}
       ${!state.site.smug_connected ? '<div class="flash warn">Storage is not connected yet, so uploads will not work. Please contact the admin.</div>' : ''}
@@ -278,7 +304,7 @@
     const nP = media.filter((m) => !m.is_video).length, nV = media.length - nP;
     const pile = photos0(media, g);
     const on = [g.allow_download ? 'Download' : '', nV && g.show_videos ? 'Videos' : '', g.face_search ? 'Selfie search' : ''].filter(Boolean);
-    $app.innerHTML = nav('g') + band({ crumb: `<a class="crumb" href="#/dashboard">${icon('back')}My galleries</a>`, title: esc(g.title), cls: 'gal',
+    $app.innerHTML = nav('g') + band({ crumb: `<a class="crumb" href="#/galleries">${icon('back')}Galleries</a>`, title: esc(g.title), cls: 'gal',
       sub: `${media.length ? [nP ? count(nP, 'photo') : '', nV ? count(nV, 'video') : ''].filter(Boolean).join(', ') + (folders.length ? ` in ${count(folders.length, 'folder')}` : '') : 'No photos yet. Drop the wedding folder below.'}${sending ? `. <b>${n(sending)} saving to cloud…</b>` : ''}`,
       actions: `${openable.some((m) => !m.is_video) ? `<button class="btn ghost" id="play">${icon('play')}Slideshow</button>` : ''}${media.length ? `<button class="btn ghost" id="dlAll">${icon('down')}Download ${galleryFolder !== null ? 'this folder' : 'all'}</button>` : ''}<button class="btn ghost rnd" id="moreG" aria-label="More" aria-haspopup="menu">${icon('more')}</button>`, photos: pile }) + `<main class="wrap">
       ${expiryBanner()}${planBar()}
@@ -301,6 +327,7 @@
           ${selected.length ? `<div class="btnrow"><button class="btn pri" id="dlSel">${icon('down')}Download</button><button class="btn rnd" id="moreS" aria-label="More for the selection" aria-haspopup="menu">${icon('more')}</button></div>` : ''}
         </section>
       </div>
+      ${j.films.length || canUpload ? `<section class="fsec"><div class="fh"><h2>Films</h2>${j.films.some((f) => f.state === 'ready') ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Your films from "${g.title}" are ready to watch: ${j.share_url}#films`)}">${icon('chat')}Send films</a>` : ''}${canUpload ? `<button class="btn sm ${j.films.length ? '' : 'pri'}" id="addF">${icon('plus')}Add a film</button>` : ''}</div>${j.films.length ? SG.film.shelf(j.films, { pic: (f) => (f.media_id ? `api.php?r=thumb&id=${f.media_id}` : (media.find((m) => m.id === g.cover_media && ready(m)) || media.find((m) => !m.is_video && ready(m)) || {}).id ? `api.php?r=thumb&z=m&id=${(media.find((m) => m.id === g.cover_media && ready(m)) || media.find((m) => !m.is_video && ready(m))).id}` : ''), more: (f) => `<button class="btn rnd sm" data-fm="${f.id}" aria-label="More for ${esc(f.title)}" aria-haspopup="menu">${icon('more')}</button>` }) : '<p class="muted">The full wedding film, highlight, reels and WhatsApp status. The couple plays them on the same link.</p>'}</section>` : ''}
       <div id="folders">${SG.folderBar({ media, names: folders.map((f) => f.name), cur: galleryFolder, all: ALL, allLabel: 'All files', mainLabel: 'Without folder', thumb: (m) => (ready(m) ? `api.php?r=thumb&id=${m.id}` : ''),
         add: `<button class="fcard add" id="newFolder">${icon('plus')}<b>New folder</b></button>` })}</div>
       <div class="tabs" ${media.length || folders.length ? '' : 'hidden'}><h2>${galleryFolder ? nice(galleryFolder) : galleryFolder === '' ? 'Without folder' : 'All files'}${galleryFolder ? `<button class="btn rnd sm" id="moreF" aria-label="Folder options" aria-haspopup="menu">${icon('more')}</button>` : ''}</h2><div class="sp"></div>
@@ -319,6 +346,10 @@
       e.preventDefault(); galleryFolder = a.dataset.folder === ALL ? null : a.dataset.folder; galleryFilter = 'all'; rerender();
     }));
     $('copy').onclick = () => SG.copy(j.share_url);
+    SG.film.bindShelf(j.films, (f) => `api.php?r=view&id=${f.media_id}`);
+    if ($('addF')) $('addF').onclick = () => SG.film.add(id, filmUp(id, j.chunk_size), () => { if (location.hash === '#/g/' + id) refreshGallerySoon(id, 300); });
+    document.querySelectorAll('[data-fm]').forEach((b) => (b.onclick = () => { const f = j.films.find((x) => x.id === +b.dataset.fm); menu(b, [['edit', 'Change name', () => modal(`<form class="wf"><h3>Film</h3><label>Name<input name="title" required maxlength="80" value="${esc(f.title)}"></label><label>Type<select name="kind">${SG.film.KINDS.map((k) => `<option ${k === f.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></label><div class="row-end"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form>`, (d) => d.querySelector('form').addEventListener('submit', async (e) => { e.preventDefault(); try { await api('film_save', { id: f.id, ...SG.formData(e.target) }); d.close(); rerender(); } catch (x) { toast(x.message, true); } }))], ...(f.media_id && f.state === 'ready' ? [['down', 'Download', `api.php?r=download&id=${f.media_id}`]] : []), ['trash', 'Delete film', async () => { if (!confirm(`Delete “${f.title}”?`)) return; try { toast((await api('film_delete', { id: f.id })).message); rerender(); } catch (x) { toast(x.message, true); } }, 'red']]); }));
+    if (j.films.some((f) => f.state === 'work')) refreshGallerySoon(id, 25000);
     const showQr = () => SG.qr(j.share_url, g.title, state.user.studio.name || state.user.name).catch((e) => toast(e.message, true));
     $('play') && ($('play').onclick = () => SG.slideshow(openable.map(dl), g.title));
     if ($('dlAll')) $('dlAll').onclick = () => SG.downloadMany(inScope.filter(ready).map(dl), galleryFolder ? g.title + ' - ' + galleryFolder.replace(/ \/ /g, ' - ') : g.title);
@@ -329,7 +360,7 @@
     });
     const delG = async () => {
       if (!confirm(`Delete “${g.title}”? All its photos and videos will also be deleted from cloud storage. This cannot be undone.`)) return;
-      try { await api('gallery_delete', { id }); toast('Gallery deleted'); go('#/dashboard'); } catch (err) { toast(err.message, true); }
+      try { await api('gallery_delete', { id }); toast('Gallery deleted'); go('#/galleries'); } catch (err) { toast(err.message, true); }
     };
     const unlock = async () => { await api('gallery_unlock', { id }); toast('Client can change the selection again'); rerender(); };
     $('moreG').onclick = () => menu($('moreG'), [['edit', 'Rename gallery', rename], ['link', 'Open client page', () => window.open(j.share_url, '_blank', 'noopener')], ['qr', 'QR code', showQr], ['trash', 'Delete gallery', delG, 'red']]);
@@ -554,17 +585,27 @@
     if (dups) toast(`${count(dups, 'file')} already here, skipped`);
     if (!items.length) { if (skipped) toast(`${skipped} file(s) skipped — only photos and videos can be uploaded`, true); return; }
     const list = upPanel().querySelector('#upList');
-    for (const { file, folder } of items) {
+    for (const { file, folder, film } of items) {
       const parts = Math.max(1, Math.ceil(file.size / chunkSize));
       const row = document.createElement('div'); row.className = 'pi';
       row.innerHTML = `<span title="${esc((folder ? folder + ' / ' : '') + file.name)}">${folder ? '<small class="muted">' + esc(folder) + ' / </small>' : ''}${esc(file.name)}</span><div class="bar"><i></i></div><span class="st">Waiting</span>`;
       list.appendChild(row);
-      UP.files.push({ file, folder, galleryId, chunkSize, parts, next: 0, inflight: 0, got: 0, loaded: new Array(parts).fill(0), finished: false, row,
+      UP.files.push({ file, folder, film, galleryId, chunkSize, parts, next: 0, inflight: 0, got: 0, loaded: new Array(parts).fill(0), finished: false, row,
         uploadId: [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('') });
       UP.total += file.size;
     }
     if (skipped) toast(`${skipped} file(s) skipped — only photos and videos can be uploaded`, true);
     upStatus(); pump();
+  }
+
+  /** For SG.film: a short film uses the normal upload; a long one goes to bunny.net but shows in the same list. */
+  function filmUp(galleryId, chunkSize) {
+    return { small: (file, film) => enqueue(galleryId, chunkSize, [{ file, folder: '', film }], false),
+      big: (file) => {
+        const row = document.createElement('div'); row.className = 'pi'; row.innerHTML = `<span title="${esc(file.name)}">${esc(file.name)}</span><div class="bar"><i></i></div><span class="st">0%</span>`; upPanel().querySelector('#upList').appendChild(row);
+        const f = { file, galleryId, started: true, parts: 0, next: 0, loaded: [0], finished: false, row }; UP.files.push(f); UP.total += file.size; upStatus();
+        return { at: (b) => { const d = b - f.loaded[0]; f.loaded[0] = b; UP.sent += d; if (d > 0) UP.sentAt.push([Date.now(), d]); const p = Math.min(99, Math.floor(b / file.size * 100)); row.querySelector('i').style.width = p + '%'; row.querySelector('.st').textContent = p + '%'; upStatus(); }, say: (t) => (row.querySelector('.st').textContent = t), end: (ok, msg) => finish(f, ok, msg) };
+      } };
   }
 
   function pump() {
@@ -609,7 +650,7 @@
     try {
       for (;;) {
         const fd = new FormData();
-        Object.entries({ gallery: f.galleryId, upload_id: f.uploadId, index: i, total: f.parts, name: f.file.name, size: f.file.size, type: f.file.type || guessType(f.file.name), folder: f.folder })
+        Object.entries({ gallery: f.galleryId, upload_id: f.uploadId, index: i, total: f.parts, name: f.file.name, size: f.file.size, type: f.file.type || guessType(f.file.name), folder: f.folder, ...(f.film ? { film: f.film } : {}) })
           .forEach(([k, v]) => fd.append(k, v));
         fd.append('chunk', blob, 'chunk');
         try {
@@ -704,7 +745,7 @@
       ${rows.length ? `<div class="rows">${rows.map((g) => `<article class="row"><a class="rpic" href="#/g/${g.id}" data-sel="${g.id}" tabindex="-1" aria-hidden="true">${g.cover_id ? `<img loading="lazy" src="api.php?r=thumb&id=${g.cover_id}" alt="">` : icon('image')}</a>
         <div class="rt"><h2><a href="#/g/${g.id}" data-sel="${g.id}">${esc(g.title)}</a></h2><p>${g.submitted_at ? `${g.client_name ? 'From ' + esc(g.client_name) + ', ' : ''}${SG.date(g.submitted_at)}` : +g.sel_count ? 'Still choosing' : 'Waiting for the client'}${g.client_note ? `<br>“${esc(g.client_note)}”` : ''}</p></div>
         <p class="rn"><b>${n(g.sel_count)}</b> of ${n(g.media_count)}</p>
-        <div class="btnrow">${+g.sel_count ? `<button class="btn ${g.submitted_at ? 'pri' : ''}" data-dlsel="${g.id}">${icon('down')}Download</button><a class="btn" href="api.php?r=selected_txt&id=${g.id}">${icon('list')}File names</a>` : `<a class="btn" href="#/g/${g.id}">Open gallery</a>`}</div></article>`).join('')}</div>` : '<div class="empty">No galleries yet. <a href="#/dashboard">Make the first one</a>.</div>'}</main>`;
+        <div class="btnrow">${+g.sel_count ? `<button class="btn ${g.submitted_at ? 'pri' : ''}" data-dlsel="${g.id}">${icon('down')}Download</button><a class="btn" href="api.php?r=selected_txt&id=${g.id}">${icon('list')}File names</a>` : `<a class="btn" href="#/g/${g.id}">Open gallery</a>`}</div></article>`).join('')}</div>` : '<div class="empty">No galleries yet. <a href="#/galleries">Make the first one</a>.</div>'}</main>`;
     bindNav();
     document.querySelectorAll('[data-sel]').forEach((a) => a.addEventListener('click', () => { galleryFilter = 'selected'; }));
     document.querySelectorAll('[data-dlsel]').forEach((b) => b.addEventListener('click', async () => {
@@ -717,19 +758,6 @@
   }
 
   // ------------------------------------------------------------------ enquiries sent from client galleries
-  async function renderEnquiries() {
-    const list = (await api('enquiries')).enquiries;
-    state.user.new_enquiries = 0;
-    const fresh = list.filter((q) => !+q.seen).length;
-    $app.innerHTML = nav('e') + band({ title: 'Enquiries', sub: fresh ? `${n(fresh)} new. People who saw your work and want to book you.` : 'People who saw your gallery or website and want to book you.' }) + `<main class="wrap">${expiryBanner()}
-      ${list.length ? `<div class="rows">${list.map((q) => `<article class="row enq"><div class="rd">${q.event_date ? `<b>${new Date(q.event_date).getDate()}</b>${new Date(q.event_date).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}` : '<b>?</b>No date'}</div>
-        <div class="rt"><h2>${esc(q.name)}${+q.seen ? '' : ' <span class="chip sel">New</span>'}</h2><p><b>${esc(q.event || 'Function not given')}</b>${q.message ? '. ' + esc(q.message) : ''}</p><p class="small">${esc(q.phone)} · saw ${esc(q.gallery_title)} · ${SG.date(+q.created_at)}</p></div>
-        <div class="btnrow"><a class="btn wa" target="_blank" rel="noopener" href="${esc(SG.waLink(q.phone, `Hello ${q.name}, thank you for your enquiry.`))}">${icon('chat')}WhatsApp</a><a class="btn" href="tel:${esc(q.phone)}">${icon('phone')}Call</a><button class="btn rnd" data-x="${q.id}" aria-label="Delete enquiry" title="Delete">${icon('trash')}</button></div></article>`).join('')}</div>`
-        : `<div class="empty">No enquiries yet. ${state.user.studio.enquiry_on ? 'Your galleries show a “Book this studio” button at the bottom.' : 'The enquiry button is off. Turn it on in <a href="#/account">My profile</a>.'}</div>`}</main>`;
-    bindNav();
-    document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete this enquiry?')) return; try { await api('enquiry_delete', { id: Number(b.dataset.x) }); renderEnquiries(); } catch (err) { toast(err.message, true); } }));
-  }
-
   // ------------------------------------------------------------------ plans & payment
   async function renderPlan() {
     const [pl, pays, info] = await Promise.all([api('plans'), api('my_payments'), api('pay_info')]);
@@ -826,7 +854,7 @@
     await loadMe();
     const u = state.user;
     const st = u.studio;
-    $app.innerHTML = nav('a') + band({ title: 'My profile', sub: 'Your name, studio and number. All client links update at once.' }) + `<main class="wrap prof">${expiryBanner()}${SG.app ? `${appAccount()}<div class="alist"><a href="#/website">${icon('camera')}My website</a>${state.site.support_whatsapp ? `<a href="${SG.waLink(state.site.support_whatsapp, 'Hello, I need help with the Studio Gallery app.')}">${icon('chat')}Help on WhatsApp</a>` : ''}<a href="privacy">${icon('lock')}Privacy policy</a><button type="button" id="logout">${icon('out')}Log out</button></div>` : ''}
+    $app.innerHTML = nav('a') + band({ title: 'My profile', sub: 'Your name, studio and number. All client links update at once.' }) + `<main class="wrap prof">${expiryBanner()}${SG.app ? `${appAccount()}<div class="alist"><a href="#/team">${icon('team')}Team</a><a href="#/website">${icon('camera')}My website and domain</a>${state.site.support_whatsapp ? `<a href="${SG.waLink(state.site.support_whatsapp, 'Hello, I need help with the Studio Gallery app.')}">${icon('chat')}Help on WhatsApp</a>` : ''}<a href="${state.site.main ? esc(state.site.main) + '/' : ''}privacy">${icon('lock')}Privacy policy</a><button type="button" id="logout">${icon('out')}Log out</button></div>` : ''}
       <form id="sf"><section class="panel pa"><h4>Your details</h4>
         <label for="pName">Your name</label><input id="pName" name="name" required maxlength="80" autocomplete="name" value="${esc(u.name)}">
         <label for="pStudio">Studio name</label><input id="pStudio" name="studio_name" maxlength="60" autocomplete="organization" value="${esc(st.name)}" placeholder="${esc(u.name)}">
@@ -848,6 +876,10 @@
         <label class="switch"><input type="checkbox" name="enquiry_on" value="1" ${st.enquiry_on ? 'checked' : ''}> Show “Book this studio”</label>
         <label for="pAlt">Different number for clients (optional)</label><input id="pAlt" name="studio_phone" type="tel" maxlength="20" value="${esc(st.phone)}" placeholder="Leave empty to use your mobile number">
         <label for="pInsta">Instagram (optional)</label><input id="pInsta" name="studio_insta" maxlength="120" value="${esc(st.insta)}" placeholder="yourstudio">
+        <label for="pFb">Facebook page (optional)</label><input id="pFb" name="studio_fb" maxlength="200" autocapitalize="none" spellcheck="false" value="${esc(st.fb)}" placeholder="facebook.com/yourstudio">
+        <label for="pYt">YouTube channel (optional)</label><input id="pYt" name="studio_yt" maxlength="200" autocapitalize="none" spellcheck="false" value="${esc(st.yt)}" placeholder="youtube.com/@yourstudio">
+        <label for="pFo">When a client opens your link</label><select id="pFo" name="follow_mode"><option value="">Show the photos at once</option><option value="ask" ${st.follow === 'ask' ? 'selected' : ''}>First ask to follow, with a Skip button (recommended)</option><option value="must" ${st.follow === 'must' ? 'selected' : ''}>First tap Follow and Subscribe, then the photos open</option></select>
+        <p class="hint">Instagram, Facebook and YouTube do not tell us who really followed, so we can only see the tap. YouTube does not allow giving something in return for a subscription, so the third choice is your own risk.</p>
         <div class="row-end"><button class="btn pri">Save profile</button></div></section></form>
       <section class="panel"><h4>Change password</h4><form id="cp">
         <label>Current password</label><input type="password" name="current" required autocomplete="current-password">

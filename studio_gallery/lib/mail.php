@@ -32,6 +32,7 @@ function send_mail(string $to, string $subject, string $text): void {
     if (!mail_ready()) throw new RuntimeException('Email is not set up yet.');
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('This email address is not valid.');
     $me = strtolower(preg_replace('/[^A-Za-z0-9.-]/', '', preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''))) ?: 'localhost';
+    if (in_array($me, [MAIN_HOST, 'www.' . MAIN_HOST], true)) $me = OLD_HOST;   // the sender that mailboxes already know
     $enc = fn(string $v) => '=?UTF-8?B?' . base64_encode(preg_replace('/[\r\n]+/', ' ', $v)) . '?=';
     $name = $enc(setting('site_name', 'Studio Gallery'));
     $type = ['Auto-Submitted: auto-generated', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
@@ -89,7 +90,7 @@ function route_forgot_send(): void {
     $c = db()->prepare('SELECT COUNT(*) FROM reset_log WHERE ip = ?');
     $c->execute([client_ip()]);
     if ((int)$c->fetchColumn() >= RESET_PER_IP_HOUR) fail('Too many requests. Please try again after one hour.', 429);
-    $st = db()->prepare('SELECT * FROM users WHERE email = ?');
+    $st = db()->prepare("SELECT * FROM users WHERE email = ? AND role != 'team'");
     $st->execute([$email]);
     $u = $st->fetch();
     if ($u) {

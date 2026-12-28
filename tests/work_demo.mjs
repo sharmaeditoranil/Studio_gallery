@@ -1,0 +1,26 @@
+// Fills the test site (tests/app_server.sh) with a studio's work:  node tests/work_demo.mjs [http://127.0.0.1:3500]
+const B = process.argv[2] || 'http://127.0.0.1:3500'; let cookie = '', csrf = '';
+const raw = async (p, i = {}) => { i.headers = { ...(i.headers || {}), Cookie: cookie }; const r = await fetch(B + '/' + p, i); for (const c of r.headers.getSetCookie()) cookie = c.split(';')[0]; return r; };
+const get = async (r, q = {}) => (await raw(`api.php?r=${r}&` + new URLSearchParams(q))).json();
+const post = async (r, d = {}) => { const j = await (await raw('api.php?r=' + r, { method: 'POST', headers: { 'X-CSRF': csrf, 'Content-Type': 'application/json' }, body: JSON.stringify(d) })).json(); if (!j.ok) console.log('!!', r, JSON.stringify(d).slice(0, 120), j.error); return j; };
+const day = (n) => new Date(Date.now() + n * 864e5 + 198e5).toISOString().slice(0, 10);
+csrf = (await get('me')).csrf; await post('login', { email: 'demo@studio.com', password: 'demo1234' }); csrf = (await get('me')).csrf;
+await post('biz_save', { address: 'Boring Road, Patna, Bihar 800001', gstin: '10ABCDE1234F1Z' + (() => { const s = '10ABCDE1234F1Z', a = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let t = 0; [...s].forEach((c, i) => { const p = a.indexOf(c) * (i % 2 ? 2 : 1); t += Math.floor(p / 36) + p % 36; }); return a[(36 - t % 36) % 36]; })(), upi: 'vermafilms@okaxis', bank: 'State Bank of India, A/c 00001234567, IFSC SBIN0001234', terms: '50% advance to confirm the date. Balance before delivery of the album.', bill_start: 41 });
+const T = {}; for (const [n, p, w] of [['Rahul Kumar', '9812300001', 'Photographer'], ['Amit Singh', '9812300002', 'Videographer'], ['Suraj Paswan', '9812300003', 'Drone'], ['Pinky Devi', '9812300004', 'Album designer'], ['Vikas Yadav', '9812300005', 'Video editor']]) T[n.split(' ')[0]] = (await post('team_save', { name: n, phone: p, work: w })).id;
+const login = await post('team_login', { id: T.Rahul }); console.log('team login', login.login, login.password);
+const lead = (d) => post('client_save', d);
+let j = await lead({ name: 'Kajal Mishra', phone: '9711100001', event: 'Wedding', event_date: day(95), place: 'Muzaffarpur', source: 'JustDial', budget: '150000', follow_at: day(0) }); await post('client_call', { id: j.id, result: 'interested', note: 'Wants photo, video and drone', follow_at: day(0) });
+j = await lead({ name: 'Saurabh Gupta', phone: '9711100002', event: 'Wedding', event_date: day(60), place: 'Patna', source: 'Instagram' }); await post('client_call', { id: j.id, result: 'quote', total: '180000', follow_at: day(2) });
+j = await lead({ name: 'Farhan Ali', phone: '9711100003', event: 'Reception', event_date: day(40), source: 'Reference' }); await post('client_call', { id: j.id, result: 'nopick', follow_at: day(-1) });
+j = await lead({ name: 'Rekha Sinha', phone: '9711100004', event: 'Birthday', source: 'Google' }); await post('client_call', { id: j.id, result: 'lost', note: 'Price was high' });
+const G = (await get('dashboard')).galleries;
+const book = async (n, p, ev, d, pl, tot, adv, src) => (await lead({ name: n, phone: p, event: ev, event_date: d, place: pl, source: src, total: String(tot), advance: String(adv), mode: 'UPI', book: 1 })).id;
+const pr = await book('Priya & Rahul', '9733300001', 'Wedding', day(1), 'Hotel Maurya, Patna', 250000, 100000, 'Reference'), ne = await book('Neha & Karan', '9733300002', 'Wedding', day(-20), 'Gaya', 180000, 80000, 'Google'), po = await book('Pooja & Amit', '9733300003', 'Engagement', day(9), 'Hajipur', 60000, 20000, 'Instagram'); await book('Anjali & Siddharth', '9733300004', 'Wedding', day(34), 'Patna City', 320000, 50000, 'WedMeGood');
+await post('client_gallery', { id: pr, gallery: G.find((g) => g.title === 'Priya & Rahul').id }); await post('client_gallery', { id: ne, gallery: G.find((g) => g.title === 'Neha & Karan').id });
+const team = [T.Rahul, T.Amit]; const sh = async (c, name, d, time, place, t) => post('shoot_save', { client_id: c, name, day: d, time, place, team: t, sure: 1 });
+await sh(pr, 'Haldi', day(0), '10:00', 'Kankarbagh, Patna', team); await sh(pr, 'Mehndi', day(0), '16:30', 'Kankarbagh, Patna', [T.Amit]);
+for (const s of (await get('client', { id: pr })).shoots) if (s.name === 'Wedding') await post('shoot_save', { id: s.id, name: 'Wedding', day: s.day, time: '18:00', place: s.place, team: [T.Rahul, T.Amit, T.Suraj] });
+let c = await get('client', { id: ne }); for (const [i, d] of c.deliveries.entries()) await post('delivery_save', { id: d.id, state: ['done', 'work', 'ready', 'todo'][i], due: day([-5, 2, 3, 12][i]), member_id: i ? T.Pinky : 0 });
+await post('receipt_save', { client_id: ne, amount: '50000', day: day(-18), mode: 'Cash' });
+j = await post('bill_save', { id: ne, day: day(0), gst: 1, rate: 18, incl: 1, items: [{ text: 'Wedding photography and video, 3 days', amount: 150000 }, { text: 'Album 12x36, 40 pages', amount: 35000 }], discount: '5000', to_address: 'Civil Lines, Gaya' }); console.log('bill', j.url);
+console.log('form', (await get('biz')).form_url, 'ids', pr, ne);

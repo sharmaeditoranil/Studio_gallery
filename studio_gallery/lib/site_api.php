@@ -96,7 +96,7 @@ function route_site_photo_edit(): void {
     site_out($u);
 }
 
-/** Puts a domain on a studio's website. It stays "waiting" until the admin approves it. */
+/** Puts a domain on a studio's website. It stays "waiting" until it opens this website. */
 function site_set_domain(array $s, string $raw): void {
     if (trim($raw) === '') {
         db()->prepare("UPDATE sites SET domain = '', domain_status = '', domain_dns = 0, domain_ssl = 0, domain_note = '', domain_checked = 0 WHERE user_id = ?")->execute([$s['user_id']]);
@@ -119,13 +119,16 @@ function route_site_domain(): void {
     site_out($u, str_in('domain', 120) === '' ? 'Domain removed.' : 'Domain saved. Now add the two records below.');
 }
 
+/** One word that only this website knows; see opens_here(). */
+function route_domain_ping(): void { header('Content-Type: text/plain'); header('Cache-Control: no-store'); exit(ping_word()); }
+
 function route_site_domain_check(): void {
     $u = require_user();
     $s = site_of($u);
     if ($s['domain'] === '') fail('Add your domain first.');
     if (time() - (int)$s['domain_checked'] < 10) fail('Checked just now. Please wait a few seconds.');
     $r = domain_check($s);
-    site_out($u, $r['dns'] ? 'Domain is pointing to us.' : $r['note']);
+    site_out($u, $r['ssl'] ? 'Your domain is live.' : ($r['dns'] ? 'The records are correct. We are switching it on.' : $r['note']));
 }
 
 /** Enquiry form of a photographer's website. */
@@ -143,7 +146,7 @@ function route_admin_sites(): void {
     $rows = db()->query(SITE_SELECT . ' ORDER BY (s.domain != \'\' AND s.domain_status = \'waiting\') DESC, s.live DESC, s.updated_at DESC LIMIT 1000')->fetchAll();
     out(['sites' => array_map(fn($s) => ['id' => (int)$s['user_id'], 'title' => site_title($s), 'email' => $s['email'], 'phone' => $s['phone'], 'live' => (int)$s['live'] === 1, 'blocked' => (int)$s['blocked'] === 1, 'public' => site_is_public($s),
         'url' => site_public_url($s), 'path_url' => site_path_url($s), 'slug' => $s['slug'], 'launched_at' => (int)$s['launched_at'], 'domain' => site_domain_info($s)], $rows),
-        'ips' => server_ips(), 'server_ip' => setting('server_ip')]);
+        'ips' => server_ips(), 'server_ip' => setting('server_ip'), 'sub_on' => sub_on(), 'main_host' => MAIN_HOST]);
 }
 
 function route_admin_site_action(): void {
@@ -155,6 +158,11 @@ function route_admin_site_action(): void {
         set_setting('server_ip', $ip);
         out(['message' => 'Server IP saved.']);
     }
+    if ($action === 'sub_on') {
+        if (!opens_here('check-' . random_int(1000, 9999) . '.' . MAIN_HOST)) fail('It does not open yet. In Hostinger add the subdomain * for ' . MAIN_HOST . ' and SSL for it, then try again.');
+        set_setting('sub_on', '1'); out(['message' => 'Every studio now has its own address, like name.' . MAIN_HOST]);
+    }
+    if ($action === 'sub_off') { set_setting('sub_on', '0'); out(['message' => 'Studios use ' . MAIN_HOST . '/s/name again.']); }
     $s = site_find('s.user_id = ?', [int_in('id')]);
     if (!$s) fail('Website not found.', 404);
     $set = fn(string $col, $v) => db()->prepare("UPDATE sites SET $col = ? WHERE user_id = ?")->execute([$v, $s['user_id']]);

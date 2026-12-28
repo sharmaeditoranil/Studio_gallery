@@ -43,7 +43,7 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
 <div class="ribbon" aria-hidden="true"><div><?php for ($i = 0; $i < 4; $i++) foreach (['Haldi', 'Mehndi', 'Sangeet', 'Baraat', 'Varmala', 'Phera', 'Vidaai', 'Reception'] as $t): ?><span><?= $t ?><svg viewBox="0 0 24 24"><g><?php for ($k = 0; $k < 8; $k++): ?><ellipse cx="12" cy="5.500" rx="3" ry="5" transform="rotate(<?= $k * 45 ?> 12 12)"/><?php endfor ?></g></svg></span><?php endforeach ?></div></div>
 
 <section class="bento" id="features"><div class="in">
-  <div class="phd2"><h2>One place for the complete wedding</h2><p>Store it, share it, collect the selection and win the next booking. Every plan has all of this.</p></div>
+  <div class="phd2"><h2>One place for the complete wedding</h2><p>From the first call to the last payment: leads, shoots, photos, films, selection and bills. Every plan has all of this.</p></div>
   <div class="bgrid">
     <div class="c c7 night" id="functions">
       <div><h3>Every function in its own folder</h3><p>Drop the complete wedding folder. The folders inside it stay as they are.</p>
@@ -58,6 +58,10 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
     <div class="c c3 white" id="qr"><div class="qrv"><?= file_get_contents(__DIR__ . '/assets/img/qr.svg') ?></div><h3>QR for the venue</h3><p>Guests scan and the gallery opens.</p></div>
     <div class="c c3 white" id="slideshow"><div class="tv"><img src="assets/img/couple.webp" alt="" loading="lazy"><span>Neha &amp; Arjun</span></div><h3>Slideshow on TV</h3><p>Full screen for the whole family.</p></div>
     <div class="c c3 white" id="download"><div class="zip"><span>Haldi <i>Saved</i></span><span>Mehndi <i>Saved</i></span><span>Phera <i>Saving</i></span></div><h3>Bulk download</h3><p>The full wedding, folders kept.</p></div>
+    <div class="c c3 white" id="leads"><div class="benq"><small>Call today</small><b>Wedding, 14 Feb</b><span>Asked on Instagram</span></div><h3>Leads and follow-up</h3><p>Nobody who asked is forgotten.</p></div>
+    <div class="c c3 white" id="team"><div class="zip"><span>Haldi, 10 AM <i>2 people</i></span><span>Mehndi, 4 PM <i>1 person</i></span><span>Wedding, 6 PM <i>3 people</i></span></div><h3>Shoots and team</h3><p>Who goes where, today and tomorrow.</p></div>
+    <div class="c c3 white" id="bills"><div class="zip"><span>Total <i>₹1,80,000</i></span><span>Received <i>₹1,30,000</i></span><span>Left <i>₹50,000</i></span></div><h3>Payments and bills</h3><p>With GST or without, sent on WhatsApp.</p></div>
+    <div class="c c3 white" id="films"><div class="tv"><img src="assets/img/palace.webp" alt="" loading="lazy"><span>Wedding film</span></div><h3>Films on the same link</h3><p>Highlight, reels, status and full film.</p></div>
   </div>
 </div></section>
 

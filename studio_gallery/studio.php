@@ -40,6 +40,7 @@ if (isset($_GET['img'])) {
 
 // ----------------------------------------------------------------- page
 $s = $host ?? site_find('s.slug = ?', [strtolower((string)($_GET['s'] ?? ''))]);
+if (!$host && $s && main_move() !== '') { header('Cache-Control: max-age=600'); header('Location: ' . site_path_url($s), true, 301); exit; }
 $public = $s && site_is_public($s) && (!$host || $s['domain_status'] === 'live');
 $preview = $s && !$public && !$host && site_may_preview($s);
 $b = base_url((bool)$host);
@@ -48,6 +49,7 @@ header('Cache-Control: private, no-cache, must-revalidate');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
+if ($host && $s && !$public && $s['domain_status'] === 'live' && !(int)$s['blocked'] && owner_service_on((int)$s['user_id'])) { header('Location: /' . page_link('app'), true, 302); exit; }   // no website launched: photos and login
 if (!$public && !$preview) {
     http_response_code($s ? 503 : 404);
     $t = $s ? site_title($s) : 'Page not found';
@@ -134,7 +136,7 @@ foreach ($photos as $p) if ($p['id'] !== ($cover['id'] ?? 0)) { $second = $p; br
     <label>Message (optional)<textarea name="message" rows="3" maxlength="500"></textarea></label>
     <button class="btn"<?= $preview ? ' disabled' : '' ?>>Send enquiry</button><p class="msg" role="status"><?= $preview ? 'The form works after launch.' : '' ?></p></form><?php endif ?></section>
 </main>
-<footer><b><?= h($name . ($s['city'] !== '' ? ', ' . $s['city'] : '')) ?></b><span>Made with <?= h(site_name()) ?></span></footer>
+<footer><b><?= h($name . ($s['city'] !== '' ? ', ' . $s['city'] : '')) ?></b><?php if ($host): ?><a href="/<?= page_link('app') ?>">My photos and login</a><?php endif ?><span>Made with <?= h(site_name()) ?></span></footer>
 <dialog id="lb" aria-label="Photo"><img alt=""><button type="button" data-go="-1" aria-label="Previous photo">‹</button><button type="button" data-go="1" aria-label="Next photo">›</button><button type="button" data-x aria-label="Close">✕</button></dialog>
 <script src="<?= h($b) ?>/assets/studio.js?v=<?= SITE_V ?>"></script>
 </body>

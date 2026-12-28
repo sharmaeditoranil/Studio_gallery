@@ -6,7 +6,10 @@
 
   async function boot() {
     const j = await api('me');
+    const stay = /[?&]stay\b/.test(location.search);   // …/admin?stay on the old address: the way back if the new address has a problem
+    if (j.move && !stay) return location.replace(j.move + '/admin' + location.hash);
     SG.csrf = j.csrf; me = j.user; site = j.site;
+    if (j.move && stay && me?.role === 'admin' && confirm('Stop using the new address? Visitors then stay on this old address until you log in to the admin panel on the new one again.')) { await api('admin_main', { on: 0 }); toast('The old address is in use again.'); }
     if (j.setup_needed && !(me && me.role === 'admin')) { setupFile = j.setup_file || ""; isReset = !!j.setup_reset; return renderSetup(); }
     if (!me || me.role !== 'admin') return renderLogin(me ? 'This account is not an admin.' : '');
     route();
@@ -131,17 +134,19 @@
       ${L.map((s) => `<tr><td><b>${esc(s.title)}</b><div class="sub2">${esc(s.email)}</div></td><td><a href="${esc(s.path_url)}" target="_blank" rel="noopener">/s/${esc(s.slug)}</a></td><td>${status(s)}</td><td>${SG.date(s.launched_at)}</td>
         <td class="r">${s.domain.name ? '' : `<button class="btn sm" data-a="domain" data-id="${s.id}">Add domain</button> `}<button class="btn sm ${s.blocked ? '' : 'danger-outline'}" data-a="${s.blocked ? 'unblock' : 'block'}" data-id="${s.id}">${s.blocked ? 'Allow again' : 'Stop'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No studio has opened My website yet.</td></tr>'}
       </tbody></table></div>
-      <div class="top" style="margin-top:34px"><div><h1>Domains</h1><p class="sub">Connect a photographer’s own domain to their website.</p></div></div>
+      <div class="top" style="margin-top:34px"><div><h1>Domains</h1><p class="sub">A domain goes live by itself when its records are correct and it is added in Hostinger.</p></div></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Studio</th><th>Domain</th><th>DNS</th><th>SSL</th><th>Status</th><th></th></tr></thead><tbody>
       ${D.map((s) => { const d = s.domain, b = (a, l, c = '') => `<button class="btn sm ${c}" data-a="${a}" data-id="${s.id}">${l}</button>`; return `<tr><td><b>${esc(s.title)}</b><div class="sub2">${s.phone ? `<a href="${SG.waLink(s.phone, '')}" target="_blank" rel="noopener">${esc(s.phone)}</a>` : esc(s.email)}</div></td>
         <td><a href="https://${esc(d.name)}" target="_blank" rel="noopener">${esc(d.name)}</a></td><td>${yes(d.dns, d.checked)}${d.note ? `<div class="sub2 wrapt">${esc(d.note)}</div>` : ''}</td><td>${yes(d.ssl, d.checked)}</td>
-        <td>${dst[d.status] || (d.dns ? '<span class="chip wait">Waiting for you</span>' : '<span class="chip gray">Waiting for studio</span>')}</td>
+        <td>${dst[d.status] || (d.dns ? '<span class="chip wait">Add it in Hostinger</span>' : '<span class="chip gray">Waiting for studio</span>')}</td>
         <td class="r">${b('check', 'Check')} ${d.status === 'live' ? b('domain_off', 'Turn off', 'danger-outline') : b('approve', 'Approve', d.dns ? 'pri' : '')} ${b('remove', 'Remove', 'danger-outline')}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">No domains yet. A studio adds it in My website, or press Add domain above.</td></tr>'}
       </tbody></table></div>
-      <div class="two" style="margin-top:22px"><section class="panel"><h4>Connecting a domain</h4><ol class="steps"><li>The photographer adds the two DNS records shown in My website.</li><li>Press <b>Check</b> until DNS is correct.</li><li>In Hostinger hPanel, add the domain so that it opens this website’s folder, and turn on SSL.</li><li>Press <b>Approve</b>. Their website opens on the domain.</li></ol></section>
+      <div class="two" style="margin-top:22px"><section class="panel"><h4>Connecting a domain</h4><ol class="steps"><li>The studio writes its domain in My website and adds the two records shown there.</li><li>When the records are correct you get an email.</li><li>In Hostinger hPanel open this website, then <b>Domains, Parked domains</b>. Add the domain and turn on SSL. This is your only step.</li><li>The domain goes live by itself within 30 minutes. <b>Check</b> does it at once.</li></ol></section>
+      <section class="panel"><h4>An address for every studio</h4><p class="sub">${j.sub_on ? `On. Studios without a domain get <b>name.${esc(j.main_host)}</b>.` : `Now studios without a domain use <b>${esc(j.main_host)}/s/name</b>, and that works by itself. For <b>name.${esc(j.main_host)}</b> add the subdomain <b>*</b> with SSL in Hostinger first.`}</p><button class="btn" id="subB" style="margin-top:12px">${j.sub_on ? 'Turn off' : 'Check and turn on'}</button></section>
       <section class="panel"><h4>Server IP for the A record</h4><p class="sub">Photographers see this number. Now: <b>${esc(j.ips.join(', ') || 'not found')}</b>${j.server_ip ? '' : ' (found automatically)'}</p>
         <form class="linkrow" id="ipf" style="margin-top:12px"><input name="ip" aria-label="Server IP" placeholder="IP address from hPanel" value="${esc(j.server_ip)}"><button class="btn">Save</button></form></section></div>`);
     const send = async (btn, data) => { try { const r = await SG.busy(btn, () => api('admin_site_action', data)); toast(r.message); } catch (e) { toast(e.message, true); } renderSites(); };
+    document.getElementById('subB').onclick = (e) => send(e.target, { action: j.sub_on ? 'sub_off' : 'sub_on' });
     document.getElementById('ipf').addEventListener('submit', (e) => { e.preventDefault(); send(e.submitter, { action: 'server_ip', ip: e.target.ip.value.trim() }); });
     document.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => {
       const id = Number(b.dataset.id), s = L.find((x) => x.id === id), a = b.dataset.a;
@@ -467,6 +472,7 @@
       <section class="panel"><h4>Website</h4><div class="form-grid">
         <div><label>Website name</label><input name="site_name" maxlength="60" value="${esc(s.site_name || 'Studio Gallery')}"></div>
         <div><label>Free trial for new users (days)</label><input name="trial_days" type="number" min="0" max="365" value="${esc(s.trial_days)}"><p class="hint">0 = no free trial, users must pay first</p></div>
+        <div><label>Price of a studio’s own app (₹)</label><input name="app_price" type="number" min="0" max="999999" value="${esc(s.app_price)}"><p class="hint">Shown to studios in Add-ons</p></div>
         <div><label>Delete files after a plan ends (days)</label><input name="keep_days" type="number" min="0" max="365" value="${esc(s.keep_days === '' ? 30 : s.keep_days)}"><p class="hint">Users get emails 7, 3 and 1 day before the plan ends and before deleting. 0 = never delete.</p></div>
       </div></section>
       <section class="panel"><h4>Support contact <span class="muted" style="font-weight:400">(shown on “Forgot password?”, Contact page and footer)</span></h4><div class="form-grid">

@@ -19,7 +19,7 @@ body:has(#foot){display:flex;flex-direction:column;min-height:100vh}#app{flex:1 
 .nav-bar{position:relative;isolation:isolate;display:flex;align-items:center;gap:18px;min-height:64px;max-width:1440px;margin:auto;padding:0 14px 0 20px}
 .nav-bar::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:20px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 14px 34px -22px rgba(59,10,29,.45)}
 .logo{font-weight:700;font-size:20px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;text-decoration:none;white-space:nowrap}
-.logo i{flex:none;width:36px;height:36px;border-radius:9px;background:url(icon.svg) center/cover;display:inline-block}
+.logo i{flex:none;width:36px;height:36px;border-radius:9px;background:var(--logo,url(icon.svg)) center/cover;display:inline-block}.nologo .logo i{display:none}
 .logo.light{color:#fff}
 .nav-in{flex:1;display:flex;align-items:center}.links{display:flex;gap:4px;margin:auto}
 .links a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:10px 15px;border-radius:99px;white-space:nowrap}.links a:hover{background:rgba(90,15,44,.07)}.links a.on{background:rgba(90,15,44,.1);color:var(--wine)}

@@ -21,7 +21,7 @@ await a2.me(); await a2.post('login', { email: 'a@x.com', password: 'pass1234' }
 db(`UPDATE users SET plan_expires_at=${now + 9e6}`); const ia = id('a@x.com'), ib = id('b@x.com');
 db(`INSERT OR REPLACE INTO settings(k,v) VALUES('smug_api_key','k'),('smug_api_secret','s'),('smug_api_base','http://127.0.0.1:${M}'),('smug_token','t'),('smug_token_secret','ts'),('smug_nick','m')`);
 for (const [u, k, t] of [[ia, 'KA', 'tokenAAAAAAA'], [ib, 'KB', 'tokenBBBBBBB']]) { db(`INSERT INTO galleries (user_id,title,album_key,album_uri,share_token,created_at) VALUES (${u},'G','${k}','/api/v2/album/${k}','${t}',${now})`); db(`INSERT INTO media (gallery_id,image_uri,file_name,state,created_at) SELECT id,'/api/v2/image/i-0','f.jpg','ready',${now} FROM galleries WHERE album_key='${k}'`); }
-const enq = (n) => v.post('share_enquiry', { t: 'tokenAAAAAAA', name: n, phone: '9812345678', event: 'Wedding', event_date: '2027-02-14' }); await v.me();
+const enq = (n) => v.post('share_enquiry', { t: 'tokenAAAAAAA', name: n, phone: n === 'Ravi' ? '9812345678' : '9812345679', event: 'Wedding', event_date: '2027-02-14' }); await v.me();
 
 // What the app reads for its notifications
 ck('no enquiry yet', (await a.get('dashboard')).latest_enquiry === null); await enq('Ravi'); await enq('Meera');

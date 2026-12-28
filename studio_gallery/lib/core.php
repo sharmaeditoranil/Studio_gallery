@@ -259,6 +259,8 @@ function db(): PDO {
     }
     $pdo->exec('CREATE TABLE IF NOT EXISTS signups (ip TEXT NOT NULL, at INTEGER NOT NULL)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, who TEXT NOT NULL, ip TEXT NOT NULL, what TEXT NOT NULL, detail TEXT NOT NULL)');
+    require_once __DIR__ . '/work.php';
+    work_schema($pdo);
     return $pdo;
 }
 
@@ -370,10 +372,33 @@ function ensure_htaccess(): void {
     if (!@rename($tmp, $file)) @unlink($tmp);
 }
 
+// ---------------------------------------------------------------- main address
+// The website answers on both addresses with the same data. The old one must never be closed: the Android app and all client links sent earlier use it.
+const MAIN_HOST = 'studiogallery.in';
+const OLD_HOST = 'studiogallery.aiphotoflow.in';
+
+function host_now(): string { return preg_replace('/:\d+$/', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? ''))); }
+/** On after the admin has opened the admin panel once on the new address, which proves that its DNS, SSL and data are right. */
+function main_on(): bool { return setting('main_on') === '1' && in_array(host_now(), [MAIN_HOST, 'www.' . MAIN_HOST, OLD_HOST], true); }
+/** Where a browser on the old address belongs; '' when it is right here. The Android app always stays. */
+function main_move(): string {
+    return main_on() && host_now() !== MAIN_HOST && !str_contains((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'StudioGalleryApp/') ? 'https://' . MAIN_HOST : '';
+}
+/** Sends visitors of a public page to the same page on the main address. */
+function go_main(string $path): void {
+    $to = main_move();
+    if ($to === '' || !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) return;
+    $q = (string)($_SERVER['QUERY_STRING'] ?? '');
+    header('Cache-Control: max-age=600');   // short, so it can be turned back
+    header("Location: $to/$path" . ($q !== '' && !str_contains($path, '?') ? "?$q" : ''), true, 301);
+    exit;
+}
+
 /** Website address including the folder, e.g. https://gallery.example.com or https://example.com/gallery */
 function base_url(bool $thisHost = false): string {   // true: the address the visitor really used, e.g. a photographer's own domain
     $override = $thisHost ? '' : setting('base_url');
     if ($override !== '') return rtrim($override, '/');
+    if (!$thisHost && main_on()) return 'https://' . MAIN_HOST;
     $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
     return (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir;
 }
@@ -473,6 +498,7 @@ function current_user(): ?array {
 function require_user(): array {
     $u = current_user();
     if (!$u) fail('Please log in.', 401, 'LOGIN');
+    if ($u['role'] === 'team') fail('This login is only for your shoots.', 403, 'TEAM');   // team logins have their own routes: crew, crew_state
     return $u;
 }
 
@@ -503,10 +529,11 @@ function require_plan(array $u): void {
 }
 
 function public_user(array $u): array {
+    if ($u['role'] === 'team') return ['id' => (int)$u['id'], 'name' => $u['name'], 'role' => 'team', 'phone' => $u['phone'], 'email' => '', 'plan_active' => true, 'plan_expires_at' => 0];
     return [
         'id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'], 'role' => $u['role'],
-        'studio' => ['name' => $u['studio_name'], 'phone' => $u['studio_phone'], 'insta' => $u['studio_insta'], 'logo' => $u['studio_logo'] !== '' ? substr(md5($u['studio_logo']), 0, 8) : '', 'poster' => $u['studio_poster'] !== '' ? substr(md5($u['studio_poster']), 0, 8) : '', 'enquiry_on' => (int)$u['enquiry_on'] === 1, 'show_email' => (int)$u['show_email'] === 1, 'show_phone' => (int)$u['show_phone'] === 1],
-        'new_enquiries' => (int)db()->query('SELECT COUNT(*) FROM enquiries WHERE seen = 0 AND user_id = ' . (int)$u['id'])->fetchColumn(),
+        'studio' => ['name' => $u['studio_name'], 'phone' => $u['studio_phone'], 'insta' => $u['studio_insta'], 'fb' => $u['studio_fb'], 'yt' => $u['studio_yt'], 'follow' => $u['follow_mode'], 'logo' => $u['studio_logo'] !== '' ? substr(md5($u['studio_logo']), 0, 8) : '', 'poster' => $u['studio_poster'] !== '' ? substr(md5($u['studio_poster']), 0, 8) : '', 'enquiry_on' => (int)$u['enquiry_on'] === 1, 'show_email' => (int)$u['show_email'] === 1, 'show_phone' => (int)$u['show_phone'] === 1],
+        'new_enquiries' => (int)db()->query('SELECT COUNT(*) FROM clients WHERE seen = 0 AND user_id = ' . (int)$u['id'])->fetchColumn(),
         'plan_active' => plan_active($u), 'plan_expires_at' => (int)$u['plan_expires_at'], 'purge_at' => (int)$u['purge_at'], 'trial' => !$u['plan_id'],
         'plan_name' => $u['plan_id'] ? (string)db()->query('SELECT name FROM plans WHERE id = ' . (int)$u['plan_id'])->fetchColumn() : '',
     ];
@@ -539,3 +566,5 @@ function extend_plan(int $userId, int $days, ?int $planId = null, bool $fromToda
     else db()->prepare('UPDATE users SET plan_expires_at = ?, purge_at = 0 WHERE id = ?')->execute([$new, $userId]);
     return $new;
 }
+
+require_once __DIR__ . '/work.php';

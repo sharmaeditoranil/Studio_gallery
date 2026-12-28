@@ -105,6 +105,12 @@ function run_jobs(bool $force = false): array {
         }
     }
 
+    // Domains that studios have added: they go live by themselves
+    require_once __DIR__ . '/studio_site.php';
+    $st = db()->prepare(SITE_SELECT . " WHERE s.domain_status = 'waiting' AND s.domain != '' AND s.domain_checked < ? ORDER BY s.domain_checked LIMIT 4");
+    $st->execute([$now - 1800]);
+    foreach ($st->fetchAll() as $s) { if (time() - $now > 70) break; try { domain_check($s); } catch (Throwable $e) { error_log('Studio Gallery domain: ' . $e->getMessage()); } }
+
     // Delete what is due
     if ($keep > 0) {
         $st = db()->prepare("SELECT * FROM users WHERE role = 'user' AND status = 'active' AND purge_at > 0 AND purge_at <= ? AND plan_expires_at <= ? LIMIT 5");

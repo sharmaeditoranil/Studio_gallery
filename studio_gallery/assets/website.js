@@ -39,15 +39,16 @@ SG.websitePage = async function ({ $app, nav, bindNav, user }) {
     bindNav(); wire(); fit();
   }
 
+  // Three steps: write the domain, copy two records, wait. It goes live by itself.
   function domainPanel(s) {
-    const d = s.domain, ip = s.ips[0] || '';
-    const state = { live: '<span class="chip ok">Live</span>', off: '<span class="chip gray">Turned off by the admin</span>', waiting: d.dns ? '<span class="chip wait">Waiting for admin</span>' : '<span class="chip wait">Add the records below</span>' }[d.status] || '';
-    return `<section class="panel" id="dom"><h4>Your own domain (optional) ${state}</h4>
-      <div class="linkrow"><input id="dName" aria-label="Your domain" placeholder="vermafilms.com" value="${esc(d.name)}" autocapitalize="none" spellcheck="false"><button type="button" class="btn" id="dSave">Save</button>${d.name ? '<button type="button" class="btn danger-outline" id="dDel">Remove</button>' : ''}</div>
-      ${d.name && d.status === 'waiting' ? `<p class="sub">Open the DNS settings where you bought the domain and add these two records. Do not change MX records, they are for your email.</p>
-        <table class="dns"><tr><th>Type</th><th>Name</th><th>Value</th></tr><tr><td>A</td><td>@</td><td>${ip ? `<code>${esc(ip)}</code>` : 'Ask the admin'}</td></tr><tr><td>CNAME</td><td>www</td><td><code>${esc(d.name)}</code></td></tr></table>
-        ${d.checked ? `<p class="${d.dns ? 'okt' : 'badt'}">${d.dns ? 'Your domain points to us. The admin will turn it on.' : esc(d.note)}</p>` : ''}<p class="hint">This can take from a few minutes up to 48 hours.</p><button type="button" class="btn sm" id="dCheck">Check connection</button>`
-        : d.name ? '' : '<p class="hint">Buy a domain from any company, then write it here.</p>'}</section>`;
+    const d = s.domain, ip = s.ips[0] || '', live = d.status === 'live', step = !d.name ? 1 : live ? 4 : d.dns ? 3 : 2, cls = (k) => (step > k ? 'ok' : step === k ? 'now' : ''), mark = (k) => (step > k ? SG.icon('check') : k);
+    const rec = (type, name, value) => `<div class="dnsr"><small>Type</small><b>${type}</b><span></span><small>Name</small><code>${name}</code><span></span><small>Value</small><code>${esc(value || 'Please ask support')}</code>${value ? `<button type="button" class="btn sm" data-cp="${esc(value)}">${SG.icon('copy')}Copy</button>` : ''}</div>`;
+    if (d.status === 'off') return `<section class="panel" id="dom"><h4>Your own domain</h4><p class="sub">${esc(d.name)} is turned off. Please contact support.</p><button type="button" class="btn danger-outline" id="dDel">Remove domain</button></section>`;
+    if (live) return `<section class="panel" id="dom"><h4>Your own domain <span class="chip ok">Live</span></h4><p class="sub">Everything of your studio works on <b>${esc(d.name)}</b>: the website, client links, bills and your login.</p><div class="btnrow" style="margin-top:14px"><a class="btn" target="_blank" rel="noopener" href="https://${esc(d.name)}/">Open website</a><button type="button" class="btn" data-cp="https://${esc(d.name)}/app">${SG.icon('copy')}Copy login address</button><button type="button" class="btn danger-outline" id="dDel">Remove</button></div></section>`;
+    return `<section class="panel" id="dom"><h4>Your own domain (optional)</h4><p class="sub">Without it your website works at <b>${esc(s.path_url.replace(/^https?:\/\//, ''))}</b>. With it, your website, client links and bills carry your own name.</p>
+      <ol class="steps3"><li class="${cls(1)}"><i>${mark(1)}</i><div><b>Write your domain</b><div class="linkrow" style="margin-top:8px"><input id="dName" aria-label="Your domain" placeholder="vermafilms.com" value="${esc(d.name)}" autocapitalize="none" spellcheck="false"><button type="button" class="btn ${d.name ? '' : 'pri'}" id="dSave">${d.name ? 'Change' : 'Next'}</button></div>${d.name ? '' : '<p class="hint">Buy one from GoDaddy, Hostinger, BigRock or any other company first.</p>'}</div></li>
+        <li class="${cls(2)}"><i>${mark(2)}</i><div><b>Copy two records</b>${step === 2 ? `<p class="sub">Log in where you bought the domain, open <b>DNS</b> and add these two. If an A record with @ is already there, change it. Leave MX records as they are, they are for email.</p>${rec('A', '@', ip)}${rec('CNAME', 'www', d.name)}${d.checked && d.note ? `<p class="badt">${esc(d.note)}</p>` : ''}<div class="btnrow" style="margin-top:12px"><button type="button" class="btn pri" id="dCheck">I have added them</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Please add these two DNS records for ${d.name}:\n\n1) Type A, Name @, Value ${ip}\n2) Type CNAME, Name www, Value ${d.name}\n\nPlease do not change the MX records.`)}">${SG.icon('chat')}Ask someone to do it</a></div>` : ''}</div></li>
+        <li class="${cls(3)}"><i>${mark(3)}</i><div><b>We switch it on</b>${step === 3 ? '<p class="sub">The records are correct. The secure lock is being set up. This page looks again by itself, you can also close it.</p>' : step === 2 ? '<p class="sub">It happens by itself. New records can take from a few minutes up to 48 hours.</p>' : ''}</div></li></ol>${d.name ? '<button type="button" class="btn sm danger-outline" id="dDel" style="margin-top:14px">Remove domain</button>' : ''}</section>`;
   }
 
   const $ = (id) => document.getElementById(id);
@@ -90,8 +91,10 @@ SG.websitePage = async function ({ $app, nav, bindNav, user }) {
       if (!e.target.matches('[data-cat]')) return; e.stopPropagation();
       try { const r = await api('site_photo_edit', { id: Number(e.target.closest('figure').dataset.id), action: 'cat', cat: e.target.value }); j.photos = r.photos; toast('Saved'); } catch (err) { toast(err.message, true); }
     });
-    $('dSave').onclick = () => act($('dSave'), async () => { await keep(); j = await api('site_domain', { domain: $('dName').value.trim() }); });
-    $('dDel') && ($('dDel').onclick = () => { if (confirm('Remove this domain from your website?')) act($('dDel'), async () => { await keep(); j = await api('site_domain', { domain: '' }); }); });
+    if ($('dSave')) $('dSave').onclick = () => act($('dSave'), async () => { await keep(); j = await api('site_domain', { domain: $('dName').value.trim() }); });
+    $('dDel') && ($('dDel').onclick = () => { if (confirm('Remove this domain? Client links and bills that you sent with this name stop opening.')) act($('dDel'), async () => { await keep(); j = await api('site_domain', { domain: '' }); }); });
+    document.querySelectorAll('#dom [data-cp]').forEach((b) => (b.onclick = () => SG.copy(b.dataset.cp)));
+    clearTimeout(SG.domT); if (j.site.domain.status === 'waiting') SG.domT = setTimeout(async () => { if (location.hash !== '#/website' || dirty || document.querySelector('dialog[open]')) return; try { const was = JSON.stringify(j.site.domain); const r = await api('site_domain_check', {}); if (location.hash === '#/website' && !dirty && JSON.stringify({ ...r.site.domain, checked: 0 }) !== JSON.stringify({ ...JSON.parse(was), checked: 0 })) { j = r; draw(); } } catch { /* next visit */ } }, 60000);
     $('dCheck') && ($('dCheck').onclick = () => act($('dCheck'), async () => { await keep(); j = await api('site_domain_check', {}); }));
   }
 

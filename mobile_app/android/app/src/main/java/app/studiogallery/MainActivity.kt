@@ -45,7 +45,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import kotlin.concurrent.thread
 
@@ -64,6 +66,9 @@ class MainActivity : ComponentActivity() {
     private var ready = false
     private var failed = false
     private var chosen: ValueCallback<Array<Uri>>? = null
+    private var full: View? = null
+    private var fullEnd: WebChromeClient.CustomViewCallback? = null
+    private fun bars(show: Boolean) = WindowCompat.getInsetsController(window, window.decorView).run { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; if (show) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars()) }
     @Volatile private var wantFolder = false
     @Volatile private var paths = "[]"
 
@@ -128,20 +133,20 @@ class MainActivity : ComponentActivity() {
         if (!url.startsWith(site)) return
         try {
             getSystemService(DownloadManager::class.java).enqueue(DownloadManager.Request(Uri.parse(url)).addRequestHeader("Cookie", CookieManager.getInstance().getCookie(site).orEmpty()).setTitle(name)
-                .setNotificationVisibility(if (many) DownloadManager.Request.VISIBILITY_VISIBLE else DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED).setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, clean("Studio Gallery/$dir/$name")))
+                .setNotificationVisibility(if (many) DownloadManager.Request.VISIBILITY_VISIBLE else DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED).setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, clean("${getString(R.string.app_name)}/$dir/$name")))
         } catch (e: Exception) { runOnUiThread { say("This file could not be saved. Please try again.") } }
     }
     /** The QR code is made inside the page and comes as text */
     private fun picture(data: String) = thread {
         val ok = runCatching {
-            val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, "QR code ${System.currentTimeMillis() / 1000}.png"); put(MediaStore.MediaColumns.MIME_TYPE, "image/png"); put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Studio Gallery") })!!
+            val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, "QR code ${System.currentTimeMillis() / 1000}.png"); put(MediaStore.MediaColumns.MIME_TYPE, "image/png"); put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/${getString(R.string.app_name)}") })!!
             contentResolver.openOutputStream(u)!!.use { it.write(Base64.decode(data.substringAfter(","), Base64.DEFAULT)) }
         }.isSuccess
-        runOnUiThread { say(if (ok) "Saved in your photos, album Studio Gallery." else "The picture could not be saved.") }
+        runOnUiThread { say(if (ok) "Saved in your photos, album ${getString(R.string.app_name)}." else "The picture could not be saved.") }
     }
 
     // ---------------------------------------------------------------- the page
-    private fun mine(u: Uri) = u.toString().startsWith(site) && (u.path.orEmpty().trimStart('/').let { it == "app" || it == "app.html" || it.startsWith("api.php") })
+    private fun mine(u: Uri) = u.toString().startsWith(site) && (u.path.orEmpty().trimStart('/').let { it == "app" || it == "app.html" || it.startsWith("api.php") || (BuildConfig.OWN && (it == "share" || it == "share.html")) })   // in a studio's own app its clients see their photos too
     private fun outside(u: Uri) { try { startActivity(Intent(if (u.scheme == "tel") Intent.ACTION_DIAL else Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) } catch (_: ActivityNotFoundException) { say("No app on this phone can open this.") } }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -182,12 +187,16 @@ class MainActivity : ComponentActivity() {
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, c: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean { chosen?.onReceiveValue(null); chosen = c; try { choose(p) } catch (e: Exception) { say("This window could not be opened."); give(emptyList()) }; return true }
+            // A film on the full screen
+            override fun onShowCustomView(v: View, c: CustomViewCallback) { full?.let { onHideCustomView() }; full = v; fullEnd = c; v.setBackgroundColor(Color.BLACK); (window.decorView as FrameLayout).addView(v, MATCH_PARENT, MATCH_PARENT); bars(false) }
+            override fun onHideCustomView() { full?.let { (window.decorView as FrameLayout).removeView(it) }; full = null; fullEnd?.onCustomViewHidden(); fullEnd = null; bars(true) }
             override fun onJsConfirm(v: WebView, url: String, m: String, r: JsResult): Boolean { AlertDialog.Builder(this@MainActivity).setMessage(m).setPositiveButton("Yes") { _, _ -> r.confirm() }.setNegativeButton("Cancel") { _, _ -> r.cancel() }.setOnCancelListener { r.cancel() }.show(); return true }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (full != null) { web.webChromeClient?.onHideCustomView(); return }
                 // First close what lies on top of the page, then go one page back, then leave
-                web.evaluateJavascript("(()=>{const c=document.querySelector('.menu'),d=[...document.querySelectorAll('dialog[open]')].pop(),l=document.querySelector('.lb');if(c){c.shut();return 1}if(d){d.close();return 1}if(l){l.querySelector('[data-a=x]').click();return 1}return /^#\\/(dashboard|login)?$/.test(location.hash)||!location.hash?2:0})()") {
+                web.evaluateJavascript("(()=>{const c=document.querySelector('.menu'),d=[...document.querySelectorAll('dialog[open]')].pop(),l=document.querySelector('.lb');if(c){c.shut();return 1}if(d){d.close();return 1}if(l){l.querySelector('[data-a=x]').click();return 1}if(document.querySelector('.cine')||/share/.test(location.pathname))return 0;return /^#\\/(dashboard|login)?$/.test(location.hash)||!location.hash?2:0})()") {
                     if (it == "1") return@evaluateJavascript
                     if (it == "0" && web.canGoBack()) web.goBack() else moveTaskToBack(true)
                 }
