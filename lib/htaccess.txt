@@ -26,6 +26,11 @@ ErrorDocument 404 /404.php
   Require all denied
   Deny from all
 </FilesMatch>
+# The computer apps are always saved as files
+<IfModule mod_mime.c>
+  AddType application/x-apple-diskimage .dmg
+  AddType application/vnd.microsoft.portable-executable .exe
+</IfModule>
 # Always check for a newer version of pages, scripts and styles (so updates show at once)
 <IfModule mod_headers.c>
   # Other websites cannot show our pages inside theirs, and browsers always use the secure address
