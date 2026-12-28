@@ -5,7 +5,7 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/razorpay.php';
 require_once __DIR__ . '/jobs.php';
 
-const SITE_V = '202612282030';
+const SITE_V = '202612282200';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=in.aiphotoflow.studiogallery';
 const APPS_V = '1.0.0';   // version of the computer apps (desktop_app/), the files are in downloads/
 const DOWNLOADS = ['win' => 'downloads/StudioGallery-Windows-Setup.exe', 'mac' => 'downloads/StudioGallery-Mac.dmg'];
@@ -23,7 +23,10 @@ function money(int $paise): string {   // Indian grouping: 1,00,000
 /** Legal / business name for the policy pages (falls back to the website name). */
 function biz_name(): string { return setting('biz_name') ?: site_name(); }
 function refund_days(): int { $d = setting('refund_days'); return $d === '' ? 7 : max(0, (int)$d); }
-function plans_public(): array { return db()->query('SELECT * FROM plans WHERE active = 1 ORDER BY sort, price_paise')->fetchAll(); }
+/** Plans on sale. 'all' = with storage, 'crm' = studio management only, '' = every plan, the ones with storage first. */
+function plans_public(string $kind = ''): array { return array_values(array_filter(db()->query("SELECT * FROM plans WHERE active = 1 ORDER BY kind = 'crm', sort, price_paise")->fetchAll(), fn($p) => $kind === '' || $p['kind'] === $kind)); }
+/** One sentence about the CRM only plan, or nothing while it is not on sale. */
+function crm_line(): string { $p = plans_public('crm')[0] ?? null; return $p ? 'Need only the CRM? It is ' . money((int)$p['price_paise']) . ' for ' . (per((int)$p['days']) === 'year' ? '1 year' : $p['days'] . ' days') . ', without storage.' : ''; }
 function per(int $days): string { return $days === 30 ? 'month' : (in_array($days, [365, 366], true) ? 'year' : "$days days"); }
 function wa_url(string $text = ''): string {
     $d = ltrim(preg_replace('/\D/', '', setting('support_whatsapp')), '0');
@@ -203,7 +206,7 @@ function contact_line(): string {
 }
 
 function plan_cards(): void {
-    $plans = plans_public();
+    $plans = plans_public('all');
     $trial = (int)setting('trial_days', '0');
     $m = null; foreach ($plans as $p) if ((int)$p['days'] === 30) { $m = $p; break; }
     echo '<div class="pcards">';
@@ -220,4 +223,12 @@ function plan_cards(): void {
         echo '<a class="b big ' . ($year ? 'sun' : 'dark') . '" href="app#/register">Choose ' . ($year ? 'yearly' : ($days === 30 ? 'monthly' : 'this plan')) . '</a>' . ($trial > 0 ? "<p class=\"free\">Your first $trial days are free.</p>" : '') . '</div>';
     }
     echo '</div>';
+    // Studios that keep their photos somewhere else: the CRM alone, clearly without storage
+    foreach (plans_public('crm') as $p) {
+        $pr = (int)$p['price_paise']; $mrp = (int)$p['mrp_paise']; $days = (int)$p['days'];
+        echo '<div class="pcard crm"><div><h3>' . h($p['name']) . '</h3><p class="note">For a studio that needs only the CRM. Photo storage, client galleries, films and the website are not in this plan.' . ($p['description'] ? ' ' . h($p['description']) : '') . '</p></div>'
+            . '<ul class="inc"><li>Leads and follow-up</li><li>Leads from Google, Instagram and JustDial</li><li>Shoots and calendar</li><li>Team logins</li><li>Payments and reminders</li><li>Bills, with GST or without</li></ul>'
+            . '<div class="cp">' . ($mrp > $pr ? '<p class="was"><s>' . money($mrp) . '</s> <b>' . round((1 - $pr / $mrp) * 100) . '% off</b>' . ($p['offer_label'] ? ' · ' . h($p['offer_label']) : '') . '</p>' : ($p['offer_label'] ? '<p class="was">' . h($p['offer_label']) . '</p>' : ''))
+            . '<p class="amt">' . money($pr) . '<small> for ' . (per($days) === 'year' ? '1 year' : "$days days") . '</small></p><a class="b big dark" href="app#/register">Choose CRM only</a></div></div>';
+    }
 }

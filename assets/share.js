@@ -94,7 +94,7 @@
     document.querySelectorAll('[data-kind]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); pick(null, a.dataset.kind); }));
     const dlAll = document.getElementById('dlAll'), dlSel = document.getElementById('dlSel');
     const base = g.title + (folder ? ' - ' + folder.replace(/ \/ /g, ' - ') : '') + { all: '', photo: ' - Photos', video: ' - Videos' }[kind];
-    if (dlAll) dlAll.onclick = () => SG.downloadMany(scope.map(item), base);
+    if (dlAll) dlAll.onclick = () => SG.downloadMany(scope.map(item), base, folder || '');
     if (dlSel) dlSel.onclick = () => SG.downloadMany(sel.map(item), g.title + ' - Selected');
     const dlMenu = document.getElementById('dlMenu');
     if (dlMenu) dlMenu.onclick = () => {
@@ -107,9 +107,9 @@
         d.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => {
           const k = b.dataset.d; d.close();
           if (k === 'sel') SG.downloadMany(sel.map(item), g.title + ' - Selected');
-          else if (k === 'photos') SG.downloadMany(scope.filter((m) => !m.is_video).map(item), base + ' - Photos');
-          else if (k === 'videos') SG.downloadMany(scope.filter((m) => m.is_video).map(item), base + ' - Videos');
-          else SG.downloadMany(scope.map(item), base);
+          else if (k === 'photos') SG.downloadMany(scope.filter((m) => !m.is_video).map(item), base + ' - Photos', folder || '');
+          else if (k === 'videos') SG.downloadMany(scope.filter((m) => m.is_video).map(item), base + ' - Videos', folder || '');
+          else SG.downloadMany(scope.map(item), base, folder || '');
         });
       });
     };

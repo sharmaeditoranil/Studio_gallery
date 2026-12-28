@@ -23,7 +23,7 @@ page_head('About us – ' . site_name(), site_name() . ' is storage and studio m
 <section class="ab-rules"><div class="in"><h2>What we promise in every feature</h2><div class="ab-grid">
 <div><h3>Your work stays yours</h3><p>You keep all rights in your photos. We do not sell them, use them for advertisements or show ads in your galleries.</p></div>
 <div><h3>Private by default</h3><p>A gallery opens only with its private link. Make a new link and the old one stops working. Selfies stay on the guest’s own phone, and your team never sees your payments or client numbers.</p></div>
-<div><h3>One clear price</h3><p>Storage and studio management come in every plan. Only your own app is extra, if you want one. Plans never renew by themselves, and clients never pay to open a gallery.</p></div>
+<div><h3>One clear price</h3><p>Storage and studio management come together in one plan. <?= h(crm_line()) ?> Only your own app is extra, if you want one. Plans never renew by themselves, and clients never pay to open a gallery.</p></div>
 <div><h3>A person answers</h3><p>Message us on WhatsApp, call or email. You reach the team that builds <?= $n ?>.</p></div>
 </div></div></section>
 

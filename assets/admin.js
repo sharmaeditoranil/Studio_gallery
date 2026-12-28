@@ -163,7 +163,7 @@
   let userSearch = '';
   async function renderUsers() {
     const j = await api('admin_users', { q: userSearch });
-    const now = j.now, planName = (u) => `<div class="sub2">${esc(u.plan_name || 'Free trial or days added by you')}</div>`;
+    const now = j.now, planName = (u) => `<div class="sub2">${esc(u.plan_name || 'Free trial or days added by you')}${crmLine(u, now)}</div>`;
     const status = (u) => {
       if (u.status === 'blocked') return '<span class="chip sel">Blocked</span>';
       if (u.role === 'admin') return '<span class="chip badge-admin">Admin</span>';
@@ -191,6 +191,10 @@
     document.querySelectorAll('[data-deact]').forEach((b) => b.addEventListener('click', () => deactivatePlan(j.users.find((u) => u.id == b.dataset.deact))));
   }
 
+  // Storage and CRM can end on different days (a CRM only plan): say what this person has now
+  const storageEnd = (u) => +u.storage_until || +u.plan_expires_at;
+  const crmLine = (u, now) => (storageEnd(u) >= +u.plan_expires_at ? '' : storageEnd(u) > now ? `<br>Storage till ${SG.date(storageEnd(u))}, then CRM only` : `<br><b>No photo storage</b>${+u.purge_at ? `<br><span style="color:var(--red)">Files delete ${SG.date(u.purge_at)}</span>` : ''}`);
+
   async function deactivatePlan(u) {
     if (!confirm(`Deactivate ${u.name}'s plan now?\n\nUploads and client links will stop.${site.keep_days && u.files > 0 ? ` Files are kept for ${site.keep_days} days and then deleted, unless you activate the plan again.` : ' Files are kept.'}`)) return;
     try { const r = await api('admin_user_action', { id: u.id, action: 'end_plan' }); toast(r.message); renderUsers(); } catch (err) { toast(err.message, true); }
@@ -203,13 +207,13 @@
     const now = Date.now() / 1000;
     modal(`<form><h3>Activate plan — ${esc(u.name)}</h3><p class="sub">${esc(u.email)}${u.plan_expires_at > now ? ' · active till ' + SG.date(u.plan_expires_at) : ''}</p>
       <label style="margin-top:12px">Plan</label>
-      <div class="fopts">${pl.map((p, i) => `<label class="fopt"><input type="radio" name="plan" value="${p.id}" ${i === 0 ? 'checked' : ''}> <b>${esc(p.name)}</b> — ${SG.rupees(p.price_paise)} · ${n(p.days)} days</label>`).join('')}</div>
+      <div class="fopts">${pl.map((p, i) => `<label class="fopt"><input type="radio" name="plan" value="${p.id}" ${i === 0 ? 'checked' : ''}> <b>${esc(p.name)}</b> — ${SG.rupees(p.price_paise)} · ${n(p.days)} days${p.kind === 'crm' ? ' · no storage' : ''}</label>`).join('')}</div>
       ${u.plan_expires_at > now ? `<label style="margin-top:12px">Start</label><div class="fopts"><label class="fopt"><input type="radio" name="start" value="add" checked> After the current plan (days are added)</label><label class="fopt"><input type="radio" name="start" value="today"> From today (the days left are dropped)</label></div>` : ''}
       <p class="hint" id="till" style="margin-top:10px"></p>
       <label style="margin-top:12px">Amount received ₹ <span class="muted">(saved in Payments — leave empty for free)</span></label><input name="amount" type="number" min="0" step="1">
       <div class="row-end"><button type="button" class="btn" data-close>Cancel</button><button class="btn gold">Activate plan</button></div></form>`, (d) => {
       const f = d.querySelector('form');
-      const till = () => { const p = pl.find((x) => x.id == f.plan.value); d.querySelector('#till').innerHTML = `New end date: <b>${SG.date((f.start && f.start.value === 'add' ? u.plan_expires_at : now) + p.days * 86400)}</b>`; };
+      const till = () => { const p = pl.find((x) => x.id == f.plan.value); d.querySelector('#till').innerHTML = `New end date: <b>${SG.date((f.start && f.start.value === 'add' ? +u.plan_expires_at : now) + p.days * 86400)}</b>${p.kind !== 'crm' ? (storageEnd(u) >= +u.plan_expires_at ? '' : `. Photo storage till <b>${SG.date((f.start && f.start.value === 'add' ? Math.max(now, storageEnd(u)) : now) + p.days * 86400)}</b>`) : storageEnd(u) > now && !(f.start && f.start.value === 'today') ? `. CRM only: photo storage still ends on ${SG.date(storageEnd(u))}` : `. CRM only: no photo storage${+u.files ? '. Photos stored now are deleted later, they are not kept by this plan' : ''}`}`; };
       const setAmt = () => { const p = pl.find((x) => x.id == f.plan.value); f.amount.value = p ? p.price_paise / 100 : ''; till(); };
       f.querySelectorAll('[name=start]').forEach((r) => (r.onchange = till));
       f.querySelectorAll('[name=plan]').forEach((r) => r.onchange = setAmt); setAmt();
@@ -230,14 +234,15 @@
       catch (err) { toast(err.message, true); throw err; }
     };
     modal(`<h3>${esc(u.name)}</h3><p class="sub">${esc(u.email)} · ${esc(u.phone || 'no mobile')}</p>
-      <p style="margin-top:10px">Plan: <b>${u.plan_expires_at > now ? esc(u.plan_name ? u.plan_name + ', active till ' : 'Active till ') + SG.date(u.plan_expires_at) : u.plan_expires_at ? 'Expired on ' + SG.date(u.plan_expires_at) : 'No plan'}</b></p>
+      <p style="margin-top:10px">Plan: <b>${u.plan_expires_at > now ? esc(u.plan_name ? u.plan_name + ', active till ' : 'Active till ') + SG.date(u.plan_expires_at) + crmLine(u, now) : u.plan_expires_at ? 'Expired on ' + SG.date(u.plan_expires_at) : 'No plan'}</b></p>
       <h4 style="margin-top:18px">Reset password</h4>
       <p class="hint">Leave empty to create a random password. Then send it to the user on WhatsApp.</p>
       <div class="copybox" style="margin-top:8px"><input id="np" placeholder="New password (optional)"><button class="btn sm" id="rp">Reset</button></div>
       <h4 style="margin-top:18px">Add some days</h4>
       <p class="hint">For a gift or a few extra days. For a monthly or yearly plan use “${u.plan_expires_at > now ? 'Add plan' : 'Activate plan'}” below.</p>
-      <div class="copybox" style="margin-top:8px"><input id="days" type="number" min="1" value="30" style="max-width:100px"><span style="align-self:center">days</span>
-        <input id="amt" type="number" min="0" placeholder="Amount ₹ (optional)" style="max-width:170px"><button class="btn sm" id="ext">Add days</button></div>
+      <div class="copybox" style="margin-top:8px;flex-wrap:wrap"><input id="days" type="number" min="1" value="30" style="flex:0 0 84px"><span style="align-self:center">days</span>
+        ${u.role === 'admin' ? '' : `<select id="dk" aria-label="Days for" style="flex:1 1 170px;width:auto;min-height:43px;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:#fff;font:inherit"><option value="all">CRM and storage</option><option value="crm" ${+u.storage_until && storageEnd(u) <= now ? 'selected' : ''}>CRM only</option></select>`}
+        <input id="amt" type="number" min="0" placeholder="Amount ₹ (optional)" style="flex:1 1 170px"><button class="btn sm" id="ext">Add days</button></div>
       ${u.role === 'admin' ? '' : `<h4 style="margin-top:18px">Change the end date</h4>
       <p class="hint">The plan works until the end of this day. Choose an earlier or a later date.</p>
       <div class="copybox" style="margin-top:8px"><input id="ed" type="date" style="max-width:190px" value="${day(Math.max(now, u.plan_expires_at))}" min="${day(now)}"><button class="btn sm" id="edb">Save date</button></div>`}
@@ -258,7 +263,7 @@
           <div class="row-end">${u.phone ? `<a class="btn gold" target="_blank" rel="noopener" href="${SG.waLink(u.phone, msg)}">Send on WhatsApp</a>` : ''}
           <button class="btn" id="cpy">Copy message</button><button class="btn pri" data-close>Done</button></div>`, (d2) => { d2.querySelector('#cpy').onclick = () => SG.copy(msg); });
       };
-      $('ext').onclick = async () => { const r = await act({ action: 'extend', days: $('days').value, amount: $('amt').value, record_payment: $('amt').value ? 1 : 0 }); toast(r.message); d.close(); renderUsers(); };
+      $('ext').onclick = async () => { const r = await act({ action: 'extend', kind: $('dk') ? $('dk').value : 'all', days: $('days').value, amount: $('amt').value, record_payment: $('amt').value ? 1 : 0 }); toast(r.message); d.close(); renderUsers(); };
       if ($('edb')) $('edb').onclick = async () => { const r = await act({ action: 'set_end', date: $('ed').value }); toast(r.message); d.close(); renderUsers(); };
       $('sv').onclick = async () => { const r = await act({ action: 'edit', name: $('en').value, phone: $('eph').value, email: $('ee').value, password: $('np').value }); toast(r.message); d.close(); renderUsers(); };
       if ($('bl')) $('bl').onclick = async () => { if (!confirm('Block this user? They will not be able to log in.')) return; const r = await act({ action: 'block' }); toast(r.message); d.close(); renderUsers(); };
@@ -297,11 +302,11 @@
     shell('plans', `<div class="top"><div><h1>Plans &amp; Pricing</h1><p class="sub">Users see active plans on their Plan page. Change the price or the % offer any time. The website and the Plan page show it at once. Plans already bought do not change.</p></div>
       <button class="btn pri" id="add">＋ Add plan</button></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Plan</th><th>Price users pay</th><th>Duration</th><th>Storage</th><th>Status</th><th></th></tr></thead><tbody>
-      ${j.plans.map((p) => `<tr><td><b>${esc(p.name)}</b><div class="sub2">${esc(p.description)}</div></td><td><b>${SG.rupees(p.price_paise)}</b>${+p.mrp_paise > +p.price_paise ? ` <s class="muted">${SG.rupees(p.mrp_paise)}</s> <span class="chip ok">${Math.round((1 - p.price_paise / p.mrp_paise) * 100)}% OFF</span>` : ''}${p.offer_label ? `<div class="sub2">${esc(p.offer_label)}</div>` : ''}</td><td>${n(p.days)} days</td>
+      ${j.plans.map((p) => `<tr><td><b>${esc(p.name)}</b><div class="sub2">${p.kind === 'crm' ? 'CRM only' : 'CRM and storage'}${p.description ? '. ' + esc(p.description) : ''}</div></td><td><b>${SG.rupees(p.price_paise)}</b>${+p.mrp_paise > +p.price_paise ? ` <s class="muted">${SG.rupees(p.mrp_paise)}</s> <span class="chip ok">${Math.round((1 - p.price_paise / p.mrp_paise) * 100)}% OFF</span>` : ''}${p.offer_label ? `<div class="sub2">${esc(p.offer_label)}</div>` : ''}</td><td>${n(p.days)} days</td>
         <td>${esc(p.storage)}</td><td>${p.active == 1 ? '<span class="chip ok">Shown to users</span>' : '<span class="chip gray">Hidden</span>'}</td>
         <td class="r"><button class="btn sm" data-p="${p.id}">Edit</button></td></tr>`).join('')}
       </tbody></table></div>`);
-    document.getElementById('add').onclick = () => editPlan({ name: '', price_paise: 79900, mrp_paise: 0, offer_label: '', days: 30, storage: 'Unlimited', description: '', active: 1, sort: 0 });
+    document.getElementById('add').onclick = () => editPlan({ kind: 'all', name: '', price_paise: 79900, mrp_paise: 0, offer_label: '', days: 30, storage: 'Unlimited', description: '', active: 1, sort: 0 });
     document.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => editPlan(j.plans.find((p) => p.id == b.dataset.p))));
   }
 
@@ -309,19 +314,20 @@
     modal(`<form><h3>${p.id ? 'Edit plan' : 'New plan'}</h3>
       <div class="form-grid">
         <div class="full"><label>Plan name</label><input name="name" required maxlength="60" value="${esc(p.name)}" placeholder="e.g. Unlimited Monthly"></div>
+        <div class="full"><label>What the plan gives</label><select name="kind"><option value="all">CRM and photo storage</option><option value="crm" ${p.kind === 'crm' ? 'selected' : ''}>CRM only, no photo storage</option></select></div>
         <div><label>Original price (₹) <span class="muted">— shown crossed out</span></label><input name="mrp" type="number" min="0" step="1" value="${+p.mrp_paise ? p.mrp_paise / 100 : ''}" placeholder="e.g. 799 (leave empty for no offer)"></div>
         <div><label>Offer / final price (₹) <span class="muted">— user pays this</span></label><input name="price" type="number" min="1" step="1" required value="${p.price_paise / 100}"></div>
         <div><label>Offer <span class="muted">— % off</span></label><input name="off" type="number" min="0" max="99" step="1" placeholder="0"><p class="hint">Type the % and the final price is worked out from the original price. 0 = no offer.</p></div>
         <div class="full"><p class="hint" id="offPrev"></p></div>
         <div class="full"><label>Offer label (optional)</label><input name="offer_label" maxlength="40" value="${esc(p.offer_label || '')}" placeholder="e.g. Launch offer · Diwali offer"></div>
         <div><label>Duration (days)</label><input name="days" type="number" min="1" required value="${p.days}"><p class="hint">30 = 1 month, 365 = 1 year</p></div>
-        <div><label>Storage</label><input name="storage" maxlength="40" value="${esc(p.storage)}"></div>
+        <div id="stoB"><label>Storage</label><input name="storage" maxlength="40" value="${esc(p.kind === 'crm' ? 'Unlimited' : p.storage)}"></div>
         <div><label>Order</label><input name="sort" type="number" value="${p.sort || 0}"><p class="hint">Lower number shows first</p></div>
         <div class="full"><label>Extra line (optional)</label><input name="description" maxlength="300" value="${esc(p.description)}"></div>
         <div class="full" style="margin-top:14px"><label class="switch"><input type="checkbox" name="active" value="1" ${p.active == 1 ? 'checked' : ''}> Show this plan to users</label></div>
       </div>
       <div class="row-end"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save plan</button></div></form>`, (d) => {
-      const f = d.querySelector('form');
+      const f = d.querySelector('form'), kd = () => (d.querySelector('#stoB').hidden = f.kind.value === 'crm'); f.kind.onchange = kd; kd();
       const prev = () => {
         const m = +f.mrp.value, pr = +f.price.value, el = d.querySelector('#offPrev');
         el.innerHTML = m > pr && pr > 0 ? `Users will see: <s>₹${m.toLocaleString('en-IN')}</s> <b>₹${pr.toLocaleString('en-IN')}</b> · <b style="color:var(--green)">${Math.round((1 - pr / m) * 100)}% OFF</b>`

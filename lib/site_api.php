@@ -41,7 +41,7 @@ function route_site_launch(): void {
         db()->prepare('UPDATE sites SET live = 0 WHERE user_id = ?')->execute([$u['id']]);
         site_out($u, 'Website is off. Nothing was deleted.');
     }
-    require_plan($u);
+    require_storage($u);
     if ((int)$s['blocked'] === 1) fail('This website was stopped by the admin. Please contact us.', 403);
     if ($s['headline'] === '') fail('Write a headline first.');
     if (count(site_photos((int)$u['id'])) < SITE_MIN_PHOTOS) fail('Add at least ' . SITE_MIN_PHOTOS . ' portfolio photos first.');
@@ -114,7 +114,7 @@ function site_set_domain(array $s, string $raw): void {
 
 function route_site_domain(): void {
     $u = require_user();
-    if (str_in('domain', 120) !== '') require_plan($u);
+    if (str_in('domain', 120) !== '') require_storage($u);
     site_set_domain(site_of($u), str_in('domain', 120));
     site_out($u, str_in('domain', 120) === '' ? 'Domain removed.' : 'Domain saved. Now add the two records below.');
 }

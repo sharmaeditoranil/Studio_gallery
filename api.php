@@ -57,7 +57,7 @@ function site_info(): array {
 }
 
 function route_plans(): void {
-    $rows = db()->query('SELECT id, name, price_paise, mrp_paise, offer_label, days, storage, description FROM plans WHERE active = 1 ORDER BY sort, price_paise')->fetchAll();
+    $rows = db()->query('SELECT id, name, kind, price_paise, mrp_paise, offer_label, days, storage, description FROM plans WHERE active = 1 ORDER BY kind != \'all\', sort, price_paise')->fetchAll();
     out(['plans' => array_map(fn($p) => ['id' => (int)$p['id'], 'price_paise' => (int)$p['price_paise'], 'days' => (int)$p['days'],
         'mrp_paise' => (int)$p['mrp_paise'] > (int)$p['price_paise'] ? (int)$p['mrp_paise'] : 0] + $p, $rows)]);
 }
@@ -335,7 +335,7 @@ function own_gallery(array $u, int $id): array {
 
 function route_gallery_create(): void {
     $u = require_user();
-    require_plan($u);
+    require_storage($u);
     $title = str_in('title', 60);
     if ($title === '') fail('Please give the gallery a name.');
     if (!smug_connected()) fail('Storage (SmugMug) is not connected yet. Please contact the admin.');
@@ -396,7 +396,7 @@ function upload_chunk_size(): int {
  */
 function route_upload_chunk(): void {
     $u = require_user();
-    require_plan($u);
+    require_storage($u);
     $g = own_gallery($u, int_in('gallery'));
     $uploadId = preg_replace('/[^a-f0-9]/', '', str_in('upload_id', 40));
     $index = int_in('index');
@@ -729,7 +729,7 @@ function media_access(bool $forDownload = false): array {
 function media_allowed(array $m, ?array $u, string $t, bool $forDownload): bool {
     if ($u && (int)$u['id'] === (int)$m['owner_id']) return true;
     return $t !== '' && hash_equals($m['share_token'], $t) && (!$forDownload || (int)$m['allow_download'] === 1)
-        && ((int)$m['show_videos'] === 1 || (int)$m['is_video'] === 0 || (int)$m['film_id'] > 0) && owner_service_on((int)$m['owner_id']);
+        && ((int)$m['show_videos'] === 1 || (int)$m['is_video'] === 0 || (int)$m['film_id'] > 0) && owner_service_on((int)$m['owner_id'], true);
 }
 
 function not_in_cloud_yet(array $m): void {
@@ -786,7 +786,7 @@ function route_zip(): void {
     $u = current_user();
     $t = (string)($_GET['t'] ?? '');
     $rows = db()->query('SELECT m.*, g.user_id AS owner_id, g.share_token, g.allow_download, g.show_videos FROM media m JOIN galleries g ON g.id = m.gallery_id
-        WHERE m.id IN (' . implode(',', $ids) . ") AND m.state = 'ready' AND m.image_uri != '' ORDER BY m.id")->fetchAll();
+        WHERE m.id IN (' . implode(',', $ids) . ") AND m.state = 'ready' AND m.image_uri != '' ORDER BY m.folder COLLATE NOCASE, m.id")->fetchAll();
     $rows = array_values(array_filter($rows, fn($m) => media_allowed($m, $u, $t, true)));
     if (!$rows) { http_response_code(404); exit('Not found'); }
     session_write_close();
@@ -804,7 +804,9 @@ function route_zip(): void {
     $entryName = function (array $m, string $ctype) use (&$used): string {
         $clean = fn($s) => trim((string)preg_replace('#[\\\\/:*?"<>|\x00-\x1F]+#', '_', (string)$s));
         $name = $clean(smug_download_name($m, $ctype)) ?: 'file';
-        $dir = !empty($_GET['flat']) ? '' : implode('/', array_filter(array_map($clean, explode(' / ', (string)$m['folder'])), fn($x) => $x !== ''));
+        $f = (string)$m['folder']; $in = is_string($_GET['in'] ?? null) ? $_GET['in'] : '';   // the folder that was open: its name is already the name of the ZIP
+        if ($in !== '' && ($f === $in || str_starts_with($f, $in . ' / '))) $f = (string)substr($f, strlen($in) + 3);
+        $dir = !empty($_GET['flat']) ? '' : implode('/', array_filter(array_map($clean, explode(' / ', $f)), fn($x) => $x !== ''));
         $full = ($dir !== '' ? $dir . '/' : '') . $name;
         for ($k = 1; isset($used[mb_strtolower($full)]); $k++) $full = ($dir !== '' ? $dir . '/' : '') . preg_replace('/(\.[^.]*)?$/', " ($k)$1", $name, 1);
         $used[mb_strtolower($full)] = true;
@@ -913,14 +915,19 @@ function route_gallery_newlink(): void {
 function route_selected_txt(): void {
     $u = require_user();
     $g = own_gallery($u, int_in('id'));
-    $st = db()->prepare('SELECT m.file_name FROM selections s JOIN media m ON m.id = s.media_id WHERE s.gallery_id = ? ORDER BY m.id');
+    $st = db()->prepare('SELECT m.folder, m.file_name FROM selections s JOIN media m ON m.id = s.media_id WHERE s.gallery_id = ? ORDER BY m.folder COLLATE NOCASE, m.id');
     $st->execute([$g['id']]);
-    $names = $st->fetchAll(PDO::FETCH_COLUMN);
+    $by = [];
+    foreach ($st->fetchAll() as $m) $by[(string)$m['folder']][] = $m['file_name'];
+    $names = array_merge(...array_values($by));
+    $line = fn(array $l) => implode(', ', array_map(fn($n) => preg_replace('/\.[^.]+$/', '', $n), $l));
+    $folders = array_keys($by) !== [''];
     $txt = $g['title'] . ' — client selection (' . count($names) . " files)\n";
     if ($g['client_name']) $txt .= 'Client: ' . $g['client_name'] . "\n";
     if ($g['client_note']) $txt .= 'Note: ' . $g['client_note'] . "\n";
-    $txt .= "\n" . implode("\n", $names) . "\n\n--- For Lightroom filter (copy this line) ---\n"
-        . implode(', ', array_map(fn($n) => preg_replace('/\.[^.]+$/', '', $n), $names)) . "\n";
+    foreach ($by as $f => $l) $txt .= ($folders ? "\n=== " . ($f === '' ? 'Not in a folder' : $f) . ' (' . count($l) . " files) ===\n" : "\n") . implode("\n", $l) . "\n";
+    $txt .= "\n--- For Lightroom filter (copy " . ($folders ? 'the line of one folder' : 'this line') . ") ---\n";
+    foreach ($by as $f => $l) $txt .= ($folders ? ($f === '' ? 'Not in a folder' : $f) . ":\n" : '') . $line($l) . "\n" . ($folders ? "\n" : '');
     header('Content-Type: text/plain; charset=utf-8');
     header('Content-Disposition: attachment; filename="selected-' . (int)$g['id'] . '.txt"');
     exit($txt);
@@ -934,7 +941,7 @@ function gallery_by_token(): array {
     $g = $st->fetch();
     if ($g && ($h = site_for_host()) && (int)$h['user_id'] !== (int)$g['user_id']) $g = false;   // a studio's domain opens only its own galleries
     if (!$g) fail('This selection link is not valid any more. Please ask your photographer for a new link.', 404);
-    if (!owner_service_on((int)$g['user_id'])) fail('This gallery is paused for now. Please contact your photographer.', 403, 'PAUSED');
+    if (!owner_service_on((int)$g['user_id'], true)) fail('This gallery is paused for now. Please contact your photographer.', 403, 'PAUSED');
     return $g;
 }
 
@@ -1199,7 +1206,7 @@ function route_admin_stats(): void {
 
 /** Ended accounts whose files will be deleted (the admin can add days to stop it). */
 function purging_users(): array {
-    return db()->query("SELECT id, name, email, phone, plan_expires_at, purge_at FROM users WHERE role = 'user' AND status = 'active' AND purge_at > 0 ORDER BY purge_at LIMIT 100")->fetchAll();
+    return db()->query("SELECT id, name, email, phone, " . STORAGE_END . " AS plan_expires_at, purge_at FROM users WHERE role = 'user' AND status = 'active' AND purge_at > 0 ORDER BY purge_at LIMIT 100")->fetchAll();
 }
 
 /** Users whose plan ends within 5 days (so the admin can remind them). */
@@ -1213,7 +1220,7 @@ function expiring_users(): array {
 function route_admin_users(): void {
     require_admin();
     $search = '%' . str_in('q', 80) . '%';
-    $st = db()->prepare("SELECT u.id, u.name, u.email, u.phone, u.role, u.status, u.plan_expires_at, u.purge_at, u.purged_at, u.created_at, u.last_login_at, p.name AS plan_name,
+    $st = db()->prepare("SELECT u.id, u.name, u.email, u.phone, u.role, u.status, u.plan_expires_at, u.storage_until, u.purge_at, u.purged_at, u.created_at, u.last_login_at, p.name AS plan_name,
         (SELECT COUNT(*) FROM galleries g WHERE g.user_id = u.id) AS galleries,
         (SELECT COUNT(*) FROM media m JOIN galleries g ON g.id = m.gallery_id WHERE g.user_id = u.id) AS files,
         (SELECT COALESCE(SUM(m.size), 0) FROM media m JOIN galleries g ON g.id = m.gallery_id WHERE g.user_id = u.id) AS bytes,
@@ -1292,12 +1299,13 @@ function route_admin_user_action(): void {
         case 'extend':
             $days = int_in('days');
             if ($days < 1 || $days > 3650) fail('Days must be between 1 and 3650.');
-            $exp = extend_plan($id, $days);
+            $kind = in_array(str_in('kind', 5), ['all', 'crm'], true) ? str_in('kind', 5) : '';
+            $exp = extend_plan($id, $days, null, false, $kind);
             if (int_in('record_payment')) {
                 db()->prepare("INSERT INTO payments (user_id, plan_name, days, amount_paise, status, source, note, created_at, paid_at) VALUES (?, ?, ?, ?, 'paid', 'manual', ?, ?, ?)")
                     ->execute([$id, 'Manual (admin)', $days, max(0, (int)round((float)str_in('amount', 12) * 100)), 'Added by ' . $admin['email'], time(), time()]);
             }
-            $note('Days added', "$days days, till " . $end($exp));
+            $note('Days added', "$days days" . ($kind === 'crm' ? ' (CRM only)' : '') . ', till ' . $end($exp));
             out(['message' => 'Plan extended till ' . $end($exp) . '.' . $still]);
         case 'set_end':   // exact last day, earlier or later than now
             $d = str_in('date', 10);
@@ -1305,7 +1313,7 @@ function route_admin_user_action(): void {
             if ($t === false || date('Y-m-d', $t) !== $d) fail('Please choose a date.');
             if ($t < time()) fail('Choose today or a later date. To stop a plan now, press Deactivate.');
             if ($t > time() + 3660 * 86400) fail('Please choose a date within 10 years.');
-            db()->prepare('UPDATE users SET plan_expires_at = ?, purge_at = 0 WHERE id = ?')->execute([$t, $id]);
+            db()->prepare('UPDATE users SET plan_expires_at = ?, storage_until = CASE WHEN storage_until >= ? THEN 0 ELSE storage_until END, purge_at = CASE WHEN storage_until = 0 OR storage_until >= ? THEN 0 ELSE purge_at END WHERE id = ?')->execute([$t, $t, $t, $id]);
             $note('End date changed', $end((int)$u['plan_expires_at'] ?: time()) . ' to ' . $end($t));
             out(['message' => 'Plan now ends on ' . $end($t) . '.' . $still]);
         case 'activate_plan':
@@ -1322,7 +1330,7 @@ function route_admin_user_action(): void {
             $note('Plan activated', $plan['name'] . ', till ' . $end($exp) . ((float)$amt > 0 ? ', ₹' . (float)$amt : ', free'));
             out(['message' => $plan['name'] . ' activated till ' . $end($exp) . '.' . $still, 'expires' => $exp]);
         case 'end_plan':
-            db()->prepare('UPDATE users SET plan_expires_at = ? WHERE id = ?')->execute([time() - 1, $id]);
+            db()->prepare('UPDATE users SET plan_expires_at = ?, storage_until = CASE WHEN storage_until >= ? THEN 0 ELSE storage_until END WHERE id = ?')->execute([time() - 1, time() - 1, $id]);
             $note('Plan deactivated');
             out(['message' => 'Plan deactivated. Uploads and client links are stopped.' . (keep_days() && user_has_files($id) ? ' Files are kept for ' . keep_days() . ' days, then deleted.' : '')]);
         case 'block':
@@ -1372,9 +1380,10 @@ function route_admin_plan_save(): void {
     // Original price is only shown (crossed out). The user always pays $price (the offer / final price).
     $mrp = (int)round((float)str_in('mrp', 12) * 100);
     if ($mrp <= $price) $mrp = 0;
-    $vals = [$name, $price, $mrp, str_in('offer_label', 40), $days, str_in('storage', 40) ?: 'Unlimited', str_in('description', 300), int_in('active') ? 1 : 0, int_in('sort')];
-    if ($id) db()->prepare('UPDATE plans SET name = ?, price_paise = ?, mrp_paise = ?, offer_label = ?, days = ?, storage = ?, description = ?, active = ?, sort = ? WHERE id = ?')->execute([...$vals, $id]);
-    else db()->prepare('INSERT INTO plans (name, price_paise, mrp_paise, offer_label, days, storage, description, active, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($vals);
+    $kind = str_in('kind', 5) === 'crm' ? 'crm' : 'all';
+    $vals = [$kind, $name, $price, $mrp, str_in('offer_label', 40), $days, $kind === 'crm' ? 'No storage' : (in_array(str_in('storage', 40), ['', 'No storage'], true) ? 'Unlimited' : str_in('storage', 40)), str_in('description', 300), int_in('active') ? 1 : 0, int_in('sort')];
+    if ($id) db()->prepare('UPDATE plans SET kind = ?, name = ?, price_paise = ?, mrp_paise = ?, offer_label = ?, days = ?, storage = ?, description = ?, active = ?, sort = ? WHERE id = ?')->execute([...$vals, $id]);
+    else db()->prepare('INSERT INTO plans (kind, name, price_paise, mrp_paise, offer_label, days, storage, description, active, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($vals);
     audit('Price or plan saved', "$name: ₹" . $price / 100 . ($mrp ? ' (was ₹' . $mrp / 100 . ', ' . round((1 - $price / $mrp) * 100) . '% off)' : '') . ", $days days" . (int_in('active') ? '' : ', hidden'));
     out(['message' => 'Plan saved. The website shows it now.']);
 }

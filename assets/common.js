@@ -220,16 +220,18 @@ SG.qr = async function (url, title, studio, scan = 'Scan to see the photos', use
 // Download many files.
 // Chrome/Edge on a computer: straight into a new folder the user picks (e.g. "Wedding - Selected"), sub-folders kept.
 // Phones and other browsers: as ZIP files (big downloads are split into parts), very large videos one by one.
-SG.downloadMany = async function (items, folderName) {
+// Files always come down in the folders they were uploaded in (Haldi, Mehndi, …). open = the gallery folder on screen:
+// its name is already in folderName, so only the folders inside it are made.
+SG.downloadMany = async function (items, folderName, open = '') {
   items = items.filter((it) => it.download);
   if (!items.length) return SG.toast('Nothing to download', true);
+  const inside = (f) => (open && SG.inFolder(f, open) ? f.slice(open.length + 3) : f);
+  items = items.map((it) => ({ ...it, folder: inside(it.folder || '') }));
+  items = [...new Set(items.map((it) => it.folder))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).flatMap((f) => items.filter((it) => it.folder === f));   // folder by folder
   if (items.length === 1) { const a = document.createElement('a'); a.href = items[0].download; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); return SG.toast('Download started'); }
   // The Android app saves every file by itself into Downloads / Studio Gallery, no ZIP
   if (SG.app && window.StudioApp?.save) { SG.native('save', JSON.stringify(items.map((it) => ({ url: new URL(it.download, location.href).href, name: it.file_name, folder: it.folder || '' }))), folderName); return SG.toast(`Saving ${SG.n(items.length)} files on your phone: Downloads, Studio Gallery`); }
   const safe = (s) => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'file';
-  // all from one folder: no extra sub-folder inside the download
-  const flat = items.every((it) => (it.folder || '') === (items[0].folder || ''));
-  if (flat) items = items.map((it) => ({ ...it, folder: '' }));
   const desk = window.StudioDesktop;   // our Mac app writes the files itself (desktop_app/mac)
   if (desk || (window.showDirectoryPicker && !/Android|iPhone|iPad/i.test(navigator.userAgent))) {
     let root;
@@ -276,7 +278,8 @@ SG.downloadMany = async function (items, folderName) {
   // ---- ZIP parts
   const token = new URL(items[0].download, location.href).searchParams.get('t');
   const PART = 1200 * 1048576, MAXN = 300, guess = (it) => Number(it.size) || (it.is_video ? 150 * 1048576 : 8 * 1048576);
-  const singles = items.filter((it) => guess(it) > PART), rest = items.filter((it) => guess(it) <= PART);
+  // A very big video comes by itself; inside a folder it still gets its own ZIP, so it lands in that folder
+  const singles = items.filter((it) => guess(it) > (it.folder ? 3400 * 1048576 : PART)), rest = items.filter((it) => !singles.includes(it));
   const parts = []; let cur = [], curSize = 0;
   for (const it of rest) {
     if (cur.length && (curSize + guess(it) > PART || cur.length >= MAXN)) { parts.push({ items: cur, size: curSize }); cur = []; curSize = 0; }
@@ -284,11 +287,12 @@ SG.downloadMany = async function (items, folderName) {
   }
   if (cur.length) parts.push({ items: cur, size: curSize });
   const zipUrl = (p, i) => 'api.php?r=zip&ids=' + p.items.map((it) => it.id).join(',') + (token ? '&t=' + encodeURIComponent(token) : '')
-    + (flat ? '&flat=1' : '') + '&name=' + encodeURIComponent(safe(folderName) + (parts.length > 1 ? ` - part ${i + 1} of ${parts.length}` : ''));
-  const rows = parts.map((p, i) => `<a class="btn gold dlpart" href="${SG.esc(zipUrl(p, i))}" download>${SG.icon('down')}${parts.length > 1 ? `Part ${i + 1} of ${parts.length}` : 'Download ZIP'} · ${p.items.length} files · about ${SG.bytes(p.size)}</a>`)
+    + (open ? '&in=' + encodeURIComponent(open) : '') + '&name=' + encodeURIComponent(safe(folderName) + (parts.length > 1 ? ` - part ${i + 1} of ${parts.length}` : ''));
+  const inIt = (p) => { const f = [...new Set(p.items.map((it) => it.folder).filter(Boolean))].map((x) => x.replace(/ \/ /g, ' › ')); return f.length ? ` · ${SG.esc(f.slice(0, 2).join(', '))}${f.length > 2 ? ` and ${f.length - 2} more` : ''}` : ''; };
+  const rows = parts.map((p, i) => `<a class="btn gold dlpart" href="${SG.esc(zipUrl(p, i))}" download>${SG.icon('down')}${parts.length > 1 ? `Part ${i + 1} of ${parts.length}` : 'Download ZIP'} · ${p.items.length} files · about ${SG.bytes(p.size)}${parts.length > 1 ? inIt(p) : ''}</a>`)
     .concat(singles.map((it) => `<a class="btn dlpart" href="${SG.esc(it.download)}" download>${SG.icon('down')}${SG.esc(it.file_name)} · ${SG.bytes(guess(it))}</a>`));
   SG.modal(`<h3>Download ${items.length} files</h3>
-    <p class="sub">${rows.length > 1 ? 'This is a big download, so it is split into parts. Tap each button one by one and wait for it to finish.' : 'Your files come as one ZIP file. Open it after the download to see all photos and videos.'}</p>
+    <p class="sub">${rows.length > 1 ? 'This is a big download, so it is split into parts. Tap each button one by one and wait for it to finish.' : `Your files come as one ZIP file.${items.some((it) => it.folder) ? ' Inside, every folder is separate, as in the gallery.' : ' Open it after the download to see all photos and videos.'}`}</p>
     <div class="dlparts">${rows.join('')}</div>
     <p class="hint" style="margin-top:10px">Keep this page open while downloading. If nothing downloads (for example inside WhatsApp), open this link in Chrome or Safari. On a computer, Chrome or Edge saves the files straight into a folder.</p>
     <div class="row-end"><button class="btn" data-close>Close</button></div>`, (d) => {
