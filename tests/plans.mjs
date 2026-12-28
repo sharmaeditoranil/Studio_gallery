@@ -109,7 +109,7 @@ rr = await fetch(B + '/lib/core.php'); const t2 = await rr.text(); ck('lib php s
   await no('website', a.post('site_launch', { on: 1 })); await no('domain', a.post('site_domain', { domain: 'abcfilms.com' }));
   j = await anon.get('share', { t: 'crmtok000001' }); ck('CRM only: client link does not open', j.code === 'PAUSED');
   // adds storage later: CRM days are kept
-  await give(a, mplan); u = await me(a); ck('storage added: 30 days, CRM days kept', u.storage && near(u.storage_until, T() + 30 * D) && near(u.plan_expires_at, T() + 395 * D), JSON.stringify(u)); ck('client link opens again', (await anon.get('share', { t: 'crmtok000001' })).ok);
+  await give(a, mplan); u = await me(a); ck('storage added: 30 days, CRM days kept', u.storage && near(u.storage_until, T() + 30 * D) && near(u.plan_expires_at, T() + 395 * D), JSON.stringify(u)); ck('storage plan has the full CRM with it', u.plan_active && (await a.post('client_save', { name: 'With storage' })).ok && (await a.get('money')).ok); ck('client link opens again', (await anon.get('share', { t: 'crmtok000001' })).ok);
   db(`UPDATE users SET storage_until=${T() - 5} WHERE id=${a.id}`); u = await me(a); ck('storage month over: CRM goes on', u.plan_active && !u.storage && u.has_files);
   // has a full plan, buys the CRM: storage neither longer nor shorter
   const b = await reg('crmtwo'); await give(b, mplan); await give(b, crm); u = await me(b); ck('full plan then CRM: storage keeps its own last day', u.storage && near(u.storage_until, T() + 30 * D) && near(u.plan_expires_at, T() + 395 * D), JSON.stringify(u));
