@@ -24,8 +24,9 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
 <section class="hero dk">
   <div class="in">
     <div class="say">
-      <h1>Unlimited <mark>storage</mark> for wedding studios</h1>
-      <p class="lead">And everything else a wedding needs. Get the lead, plan the shoot, deliver photos and films on one private link, collect the album selection and send the bill.</p>
+      <h1>Unlimited <mark>storage</mark> <span>All in one for wedding studios</span></h1>
+      <p class="lead">Keep every photo and film of every wedding, with no limit. Then run the whole studio from the same login.</p>
+      <ul class="alls" aria-label="What is inside"><?php foreach (['unlimited' => 'Unlimited storage', 'functions' => 'Client galleries', 'try' => 'Album selection', 'films' => 'Films', 'leads' => 'Leads', 'team' => 'Shoots and team', 'bills' => 'Payments and bills', 'website' => 'Your website'] as $a => $t): ?><li><a href="#<?= $a ?>"><?= $t ?></a></li><?php endforeach ?></ul>
       <p class="go"><a class="b sun big" href="app#/register"><?= $start ?></a><a class="b ghost big" href="#try">Try it here</a></p>
       <ul class="oks"><?php if ($trial > 0): ?><li>No payment needed to start</li><?php endif ?><?php if ($month): ?><li>Then <?= $month ?> a month, any amount of data</li><?php endif ?></ul>
     </div>
@@ -34,7 +35,8 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
         <div class="ltabs"><b>All</b><span>Haldi</span><span>Mehndi</span><span>Baraat</span></div>
         <div class="lgrid"><?php foreach (['mehndi3', 'wed2', 'haldi1', 'palace', 'baraat2', 'mehndi1', 'baraat1', 'couple', 'wed3'] as $im): ?><i><img src="assets/img/<?= $im ?>.webp" alt=""><svg viewBox="0 0 24 24"><path d="M12 21S3 15 3 8.600C3 5.500 5.400 3.500 7.900 3.500c1.800 0 3.300 1 4.100 2.500.8-1.500 2.300-2.500 4.100-2.500 2.500 0 4.900 2 4.900 5.100C21 15 12 21 12 21z"/></svg></i><?php endforeach ?></div>
         <div class="lbar"><span><b id="lnum">0</b> selected</span><u>Send selection</u></div></div>
-      <div class="note1"><svg viewBox="0 0 24 24"><path d="M6.500 3.500 9.500 4l1.200 4-2 1.600a12 12 0 0 0 5.700 5.700l1.600-2 4 1.200.500 3c0 1.700-1.300 3-3 3C10 20.500 3.500 14 3.500 6.500c0-1.700 1.300-3 3-3z"/></svg><div><b>New lead from Instagram</b><span>Wedding, 14 Feb. Call today</span></div></div>
+      <div class="note1"><i></i><div><b>Baraat folder is safe</b><span>1,480 photos and 12 films stored</span></div></div>
+      <div class="note3"><svg viewBox="0 0 24 24"><path d="M6.500 3.500 9.500 4l1.200 4-2 1.600a12 12 0 0 0 5.700 5.700l1.600-2 4 1.200.500 3c0 1.700-1.300 3-3 3C10 20.500 3.500 14 3.500 6.500c0-1.700 1.300-3 3-3z"/></svg><div><b>New lead from Instagram</b><span>Wedding, 14 Feb. Call today</span></div></div>
       <div class="note2" id="lsent"><svg viewBox="0 0 24 24"><path d="M12 21S3 15 3 8.600C3 5.500 5.400 3.500 7.900 3.500c1.800 0 3.300 1 4.100 2.500.8-1.500 2.300-2.500 4.100-2.500 2.500 0 4.900 2 4.900 5.100C21 15 12 21 12 21z"/></svg><div><b>Priya sent the selection</b><span>The list is in your account</span></div></div>
       <small>Sample gallery</small>
     </div>
@@ -68,6 +70,33 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
   </div>
 </div></section>
 
+<section class="zoom dk" id="unlimited" aria-label="Unlimited photos and videos">
+  <div class="stick"><canvas id="wall" aria-hidden="true"></canvas>
+    <p class="z z1">You take one photo.</p>
+    <p class="z z2">Then thousands more at every wedding.</p>
+    <div class="z z3"><h2>All of it fits here</h2><p>No limit on photos, films or weddings while your plan is active.</p></div>
+    <output id="seen" aria-hidden="true"></output>
+  </div>
+</section>
+
+<section class="calc" id="space"><div class="in"><div class="box">
+  <h2>How much does your studio shoot?</h2>
+  <div class="cgrid">
+    <div class="ask">
+      <label for="cw"><span>Weddings in a year</span><output id="cwo">40</output></label><input type="range" id="cw" min="5" max="150" step="5" value="40">
+      <label for="cg"><span>GB from one wedding</span><output id="cgo">250</output></label><input type="range" id="cg" min="50" max="1000" step="50" value="250">
+      <p class="hint">Count photos and films together. 1 TB is 1,000 GB.</p>
+    </div>
+    <div class="ans" aria-live="polite">
+      <p class="big"><b id="tb">10 TB</b><span>of new work every year</span></p>
+      <div class="cmp">
+        <div class="hdd"><div class="drives" id="drives" aria-hidden="true"></div><p><b id="dn">10 hard drives</b><span>of 2 TB each, if you keep two copies</span></p></div>
+        <div class="one"><p><b><?= $month ? $month . ' a month' : 'One plan' ?></b><span>here, for any amount. The price does not grow with your data.</span></p><a class="b dark big" href="app#/register"><?= $start ?></a></div>
+      </div>
+    </div>
+  </div>
+</div></div></section>
+
 <section class="ld dk" id="leads"><div class="in">
   <div class="ldt"><h2>Leads come in. Nobody is forgotten.</h2><p>Every enquiry lands in one list, with the place it came from and the day to call again. Tap a source and see.</p>
     <div class="srcs" id="srcs"><p>Put your booking link or QR here</p><div><?php foreach (['Google profile', 'Instagram', 'Facebook', 'WhatsApp', 'Visiting card'] as $i => $t): ?><button type="button" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $t ?></button><?php endforeach ?></div>
@@ -95,33 +124,6 @@ page_head('Unlimited storage and studio management for weddings | ' . site_name(
       <dl class="tod"><div><dt>2</dt><dd>shoots today</dd></div><div><dt>3</dt><dd>people to call</dd></div><div><dt>1</dt><dd>film to deliver</dd></div><div><dt>₹50,000</dt><dd>still to come</dd></div></dl></div>
   </div>
 </div></section>
-
-<section class="zoom dk" id="unlimited" aria-label="Unlimited photos and videos">
-  <div class="stick"><canvas id="wall" aria-hidden="true"></canvas>
-    <p class="z z1">You take one photo.</p>
-    <p class="z z2">Then thousands more at every wedding.</p>
-    <div class="z z3"><h2>All of it fits here</h2><p>No limit on photos, films or weddings while your plan is active.</p></div>
-    <output id="seen" aria-hidden="true"></output>
-  </div>
-</section>
-
-<section class="calc" id="space"><div class="in"><div class="box">
-  <h2>How much does your studio shoot?</h2>
-  <div class="cgrid">
-    <div class="ask">
-      <label for="cw"><span>Weddings in a year</span><output id="cwo">40</output></label><input type="range" id="cw" min="5" max="150" step="5" value="40">
-      <label for="cg"><span>GB from one wedding</span><output id="cgo">250</output></label><input type="range" id="cg" min="50" max="1000" step="50" value="250">
-      <p class="hint">Count photos and films together. 1 TB is 1,000 GB.</p>
-    </div>
-    <div class="ans" aria-live="polite">
-      <p class="big"><b id="tb">10 TB</b><span>of new work every year</span></p>
-      <div class="cmp">
-        <div class="hdd"><div class="drives" id="drives" aria-hidden="true"></div><p><b id="dn">10 hard drives</b><span>of 2 TB each, if you keep two copies</span></p></div>
-        <div class="one"><p><b><?= $month ? $month . ' a month' : 'One plan' ?></b><span>here, for any amount. The price does not grow with your data.</span></p><a class="b dark big" href="app#/register"><?= $start ?></a></div>
-      </div>
-    </div>
-  </div>
-</div></div></section>
 
 <section class="flow dk" id="how"><div class="in">
   <div class="fl"><h2>From the first call to the last payment</h2><p>Seven steps of one wedding, in one login.</p><p class="go"><a class="b sun big" href="app#/register"><?= $start ?></a></p></div>
