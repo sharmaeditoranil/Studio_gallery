@@ -5,7 +5,7 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/razorpay.php';
 require_once __DIR__ . '/jobs.php';
 
-const SITE_V = '202612282200';
+const SITE_V = '202612282230';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=in.aiphotoflow.studiogallery';
 const APPS_V = '1.0.0';   // version of the computer apps (desktop_app/), the files are in downloads/
 const DOWNLOADS = ['win' => 'downloads/StudioGallery-Windows-Setup.exe', 'mac' => 'downloads/StudioGallery-Mac.dmg'];
@@ -219,7 +219,7 @@ function plan_cards(): void {
         elseif ($p['offer_label']) echo '<p class="was">' . h($p['offer_label']) . '</p>';
         echo '<p class="amt">' . money($pr) . '<small> for ' . ($days === 30 ? '30 days' : ($year ? '1 year' : "$days days")) . '</small></p>';
         echo '<p class="note">' . ($save > 0 ? money($save) . ' less than 12 monthly payments.' : ($p['description'] ? h($p['description']) : 'Pay only for the month you need.')) . '</p>';
-        echo '<ul class="inc"><li>Unlimited photos</li><li>Unlimited videos</li><li>Unlimited weddings</li><li>Album selection</li><li>Selfie photo search</li><li>Films on the link</li><li>Leads and follow-up</li><li>Shoots and team</li><li>Payments and bills</li><li>Your own website</li></ul>';
+        echo '<ul class="inc"><li>Unlimited photos</li><li>Unlimited videos</li><li>Unlimited weddings</li><li>Album selection</li><li>Selfie photo search</li><li>Films on the link</li><li>Your own website</li><li><b>Full CRM included free</b></li><li>Leads, shoots and team</li><li>Payments and bills</li></ul>';
         echo '<a class="b big ' . ($year ? 'sun' : 'dark') . '" href="app#/register">Choose ' . ($year ? 'yearly' : ($days === 30 ? 'monthly' : 'this plan')) . '</a>' . ($trial > 0 ? "<p class=\"free\">Your first $trial days are free.</p>" : '') . '</div>';
     }
     echo '</div>';

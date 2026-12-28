@@ -797,7 +797,7 @@
     const crmNote = u.role === 'admin' ? '' : u.storage ? `Your photo storage does not get longer. It ends on ${SG.date(u.storage_until)}${u.has_files && state.site.keep_days ? `, and stored photos are deleted ${state.site.keep_days} days later` : ''}.`
       : u.has_files ? `Your stored photos are not kept by this plan.${u.purge_at ? ` They are deleted on ${SG.date(u.purge_at)}.` : ''}` : '';
     const card = (p) => { const only = p.kind === 'crm', yr = !only && p.days >= 360, len = per(p.days);
-      const list = only ? ['Leads and follow-up', 'Leads from Google, Instagram and JustDial', 'Bookings, shoots and calendar', 'Team with separate logins', 'Payments, balance and reminders', 'Bills with GST or without'] : [`${esc(p.storage)} storage`, 'Unlimited photos and videos', 'Album selection and client links', 'Original downloads', 'Complete CRM: leads, shoots, team, bills'];
+      const list = only ? ['Leads and follow-up', 'Leads from Google, Instagram and JustDial', 'Bookings, shoots and calendar', 'Team with separate logins', 'Payments, balance and reminders', 'Bills with GST or without'] : [`${esc(p.storage)} storage`, 'Unlimited photos and videos', 'Album selection and client links', 'Original downloads', 'Your own website and domain', '<span><b>Full CRM included free:</b> leads, shoots, team, payments, bills</span>'];
       return `<div class="plan ${yr ? 'best' : ''}">
           <h2>${esc(p.name)}${yr && save(p) ? '<span class="chip">Best price</span>' : ''}</h2>
           ${p.mrp_paise || p.offer_label ? `<p class="offer">${p.mrp_paise ? `<s>${SG.rupees(p.mrp_paise)}</s> <b>${Math.round((1 - p.price_paise / p.mrp_paise) * 100)}% off</b>` : ''}${p.offer_label ? ` ${esc(p.offer_label)}` : ''}</p>` : ''}
