@@ -33,6 +33,9 @@ ck('titles and descriptions unique', titles.size === 9 && descs.size === 9);
 r = await get('robots.txt'); ck('robots allows', r.s === 200 && /Allow: \/\n/.test(r.t) && !/Disallow: \/\s*\n/.test(r.t));
 r = await get('sitemap.xml'); const locs = [...r.t.matchAll(/<loc>([^<]+)/g)].map((m) => m[1]); ck('sitemap has 9 pages', locs.length === 9); for (const l of locs) ck('sitemap ' + l, (await fetch(l)).status === 200);
 const ld = JSON.parse((await get('')).t.match(/ld\+json">(.*?)<\/script>/s)[1]); ck('structured data prices', ld['@graph'][2].offers.some((o) => o.price === '123456.00'));
+// Every item of the Features menu has its place on the home page, and the new parts are there
+{ const { t } = await get(''); const at = [...t.matchAll(/href="\.\/#([\w-]+)" data-img="([\w-]+)"/g)]; ck('menu has 18 features', at.length === 18, at.length); for (const [, a, im] of at) { ck('menu #' + a, (t.match(new RegExp(` id="${a}"`, 'g')) || []).length === 1); ck('menu photo ' + a, (await get(`assets/img/${im}.webp`)).s === 200); }
+  ck('app price from settings', t.includes('₹20,000')); }
 ck('share image', (await get('assets/img/share.jpg')).s === 200); r = await get('404.php'); ck('404 page', r.s === 404 && r.t.includes('noindex'));
 for (const p of ['share', 'admin', 'app']) ck(p + ' stays out of search', (await get(p)).t.includes('noindex'));
 

@@ -116,7 +116,16 @@
     if (calm) { order.forEach((i) => c[i].classList.add('on')); k = 6; paint(); live.classList.add('sent'); } else { paint(); setTimeout(step, 1200); }
   }
 
-  // Six steps light up while scrolling
+  // Sample lead: where it came from, and the stage it is in
+  const lst = document.getElementById('lst');
+  if (lst) {
+    const one = (box, b) => box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)), srcs = document.getElementById('srcs'), card = lst.closest('.lone');
+    const stage = (b) => { one(lst, b); document.getElementById('lsay').textContent = b.dataset.t; card.classList.toggle('won', b === lst.lastElementChild); };
+    lst.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) stage(b); });
+    srcs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; one(srcs, b); document.getElementById('lfrom').textContent = b.textContent; stage(lst.firstElementChild); card.classList.remove('in3'); void card.offsetWidth; card.classList.add('in3'); });
+  }
+
+  // The steps light up while scrolling
   const flow = document.getElementById('flow');
   if (flow) {
     const li = [...flow.children], lit = () => li.forEach((x) => x.classList.toggle('lit', calm || x.getBoundingClientRect().top < innerHeight * .62));

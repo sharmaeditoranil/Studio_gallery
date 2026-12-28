@@ -1,22 +1,25 @@
 <?php
 require __DIR__ . '/lib/site.php';
 $trial = (int)setting('trial_days', '0'); $k = keep_days(); $rz = pay_mode() === 'razorpay';
-page_head('Pricing: unlimited photo and video storage | ' . site_name(), 'Monthly and yearly plans for wedding photographers and studios. Unlimited photos, unlimited videos and every feature included. Prices in Indian rupees.', 'pricing');
+page_head('Pricing: unlimited storage and studio management | ' . site_name(), 'Monthly and yearly plans for wedding photographers and studios. Unlimited photos and videos, leads, shoots, team and bills included. Prices in Indian rupees.', 'pricing');
 ?>
-<section class="phead"><div class="in"><h1>One price. Any amount of data.</h1><p><?= $trial > 0 ? "Use everything free for $trial days. " : '' ?>Every plan has every feature. You only choose how long you want to pay for.</p></div></section>
+<section class="phead"><div class="in"><h1>One price. Any amount of data.</h1><p><?= $trial > 0 ? "Use everything free for $trial days. " : '' ?>Storage, client galleries, leads, shoots, team, bills and your website are in every plan. You only choose how long you want to pay for.</p></div></section>
 <section class="price"><div class="in" style="padding-top:clamp(28px,4vw,56px)"><?php plan_cards(); ?></div></section>
 <section class="bento"><div class="in" style="padding-top:0"><h2>Included in every plan</h2><dl class="incl">
 <div><dt>Unlimited storage</dt><dd>Photos, films and weddings, as many as your studio shoots while the plan is active.</dd></div>
 <div><dt>Galleries and folders</dt><dd>A gallery for each wedding, with a folder for each function.</dd></div>
 <div><dt>Original downloads</dt><dd>Photos download as the original file you uploaded.</dd></div>
 <div><dt>Album selection</dt><dd>Clients tap hearts and submit. You download just those photos.</dd></div>
+<div><dt>Films on the link</dt><dd>Full film, highlight, teaser, reels and status. Up to 20 minutes and 3 GB each, longer with your own bunny.net account.</dd></div>
 <div><dt>Client controls</dt><dd>Allow or stop downloads and videos for each gallery.</dd></div>
 <div><dt>Selfie photo search</dt><dd>Guests find the photos they are in. Switch it on or off.</dd></div>
-<div><dt>Your own website</dt><dd>Portfolio, services, prices and a booking form. Connect your own domain if you have one.</dd></div>
-<div><dt>Leads and bookings</dt><dd>Every enquiry in one list, with the day to call again.</dd></div>
+<div><dt>Your own website</dt><dd>Portfolio, services, prices and a booking form.</dd></div>
+<div><dt>Your own domain</dt><dd>Website, client links and bills open on your name. You buy the domain, we add no charge.</dd></div>
+<div><dt>Leads and follow-up</dt><dd>From Google, Instagram, Facebook, JustDial and Google Ads, with the day to call again.</dd></div>
 <div><dt>Shoots and team</dt><dd>Who goes where, with a separate login for each person.</dd></div>
-<div><dt>Payments and bills</dt><dd>Advance, balance and bills, with GST or without.</dd></div>
-<div><dt>Your branding</dt><dd>Your logo, poster and contact on every client gallery.</dd></div>
+<div><dt>Delivery dates</dt><dd>Photos, films and albums, each with a date and a person.</dd></div>
+<div><dt>Payments and bills</dt><dd>Advance, balance and reminders. Bills with GST or without.</dd></div>
+<div><dt>Your branding</dt><dd>Your logo, poster and contact on every gallery, and a follow screen if you want it.</dd></div>
 <div><dt>QR code and slideshow</dt><dd>For the venue, the album cover and the family TV.</dd></div>
 </dl></div></section>
 <section class="bento" id="addons"><div class="in" style="padding-top:0"><h2>Add-on, only if you want it</h2><div class="pcards"><div class="pcard"><h3>Your own Android app</h3>

@@ -8,10 +8,14 @@ $topics = [   // shown in the form: topic => what helps us answer
     'Payment' => 'Write your registered email, the payment date, and the payment ID or UTR number.',
     'Account or password' => 'Write your registered email so we can find the account quickly.',
     'Uploading or a gallery' => 'Tell us the gallery name and what you see on the screen.',
+    'Leads from Google, Instagram or JustDial' => 'Tell us where your enquiries come from today.',
+    'Shoots, team or bills' => 'Tell us what you were doing and what you see on the screen.',
+    'Long films (bunny.net)' => 'Tell us how long the film is and its size in GB.',
     'My own website or domain' => 'Write the domain name and where you bought it.',
+    'My own Android app' => 'Write your studio name and your domain, if you have one.',
     'A photo of me in a gallery' => 'Send the gallery link and tell us which photo. We will pass it to the studio.',
 ];
-page_head('Contact us – ' . site_name(), 'Talk to the ' . site_name() . ' team on WhatsApp, phone or email for help with plans, payments, accounts and galleries.', 'contact');
+page_head('Contact us – ' . site_name(), 'Talk to the ' . site_name() . ' team on WhatsApp, phone or email for help with plans, galleries, leads, bills, your domain or your own app.', 'contact');
 ?>
 <section class="phead"><div class="in"><h1>Talk to a real person</h1><p>Ask before you buy, or get help with your account. The team that builds <?= h(site_name()) ?> answers.</p></div></section>
 <section class="ct"><div class="in">

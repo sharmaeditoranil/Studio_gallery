@@ -128,7 +128,7 @@ SG.footer = function (site, show) {
   f.innerHTML = `<div class="foot-in"><a class="logo light" href="./"><i></i><span>${e(site.name)}</span></a>
     <nav aria-label="Policies"><a href="terms">Terms</a><a href="privacy">Privacy</a><a href="refund">Refunds</a><a href="shipping">Delivery</a><a href="contact">Contact</a></nav>
     <div class="foot-help">${wa ? `<a class="btn sm" target="_blank" rel="noopener" href="${e(wa)}">Help on WhatsApp</a>` : ''}${site.support_email ? `<a href="mailto:${e(site.support_email)}">${e(site.support_email)}</a>` : ''}</div></div>
-    <p>© ${new Date().getFullYear()} ${e(site.name)}. Unlimited photo and video storage for studios.</p>`;
+    <p>© ${new Date().getFullYear()} ${e(site.name)}. Storage, leads, shoots and bills for wedding studios.</p>`;
 };
 document.addEventListener('click', (ev) => {
   const bar = document.querySelector('.nav-bar'); if (!bar) return;

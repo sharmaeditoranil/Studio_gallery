@@ -5,6 +5,7 @@ if (site_for_host()) { require __DIR__ . '/studio.php'; exit; }   // a photograp
 $trial = (int)setting('trial_days', '0');
 $start = $trial > 0 ? "Start $trial days free" : 'Create your account';
 $month = null; foreach (plans_public() as $p) if ((int)$p['days'] === 30) { $month = money((int)$p['price_paise']); break; }
+$app = money(((int)setting('app_price') ?: 20000) * 100);
 $wa = wa_url('Hello, I run a wedding studio and want to know more about ' . site_name() . '.');
 // Sample albums on the shelf: couple, cover photo, inside left photo, four functions for the right page, spine colour
 $albums = [
@@ -18,13 +19,13 @@ $albums = [
     ['Tara & Rohan', 'mehndi3', 'guests', ['wed2' => 'Varmala', 'haldi2' => 'Decor', 'baraat3' => 'Sangeet', 'wed3' => 'Phera'], '#5f6b12'],
     ['Diya & Aarav', 'baraat3', 'haldi1', ['guests' => 'Family', 'mehndi1' => 'Mehndi', 'couple' => 'Couple', 'baraat1' => 'Entry'], '#8c1c5a'],
 ];
-page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlimited photo and video storage made for wedding studios. Keep every wedding, share one private link and get the couple’s album selection back.', 'home');
+page_head('Unlimited storage and studio management for weddings | ' . site_name(), 'For wedding studios: unlimited photo and film storage, album selection, leads, shoots, team, payments and bills. One private link for every couple.', 'home');
 ?>
 <section class="hero dk">
   <div class="in">
     <div class="say">
       <h1>Unlimited <mark>storage</mark> for wedding studios</h1>
-      <p class="lead">Keep every photo and film from every function. Send the couple one private link and get their album selection back.</p>
+      <p class="lead">And everything else a wedding needs. Get the lead, plan the shoot, deliver photos and films on one private link, collect the album selection and send the bill.</p>
       <p class="go"><a class="b sun big" href="app#/register"><?= $start ?></a><a class="b ghost big" href="#try">Try it here</a></p>
       <ul class="oks"><?php if ($trial > 0): ?><li>No payment needed to start</li><?php endif ?><?php if ($month): ?><li>Then <?= $month ?> a month, any amount of data</li><?php endif ?></ul>
     </div>
@@ -33,7 +34,7 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
         <div class="ltabs"><b>All</b><span>Haldi</span><span>Mehndi</span><span>Baraat</span></div>
         <div class="lgrid"><?php foreach (['mehndi3', 'wed2', 'haldi1', 'palace', 'baraat2', 'mehndi1', 'baraat1', 'couple', 'wed3'] as $im): ?><i><img src="assets/img/<?= $im ?>.webp" alt=""><svg viewBox="0 0 24 24"><path d="M12 21S3 15 3 8.600C3 5.500 5.400 3.500 7.900 3.500c1.800 0 3.300 1 4.100 2.500.8-1.500 2.300-2.500 4.100-2.500 2.500 0 4.900 2 4.900 5.100C21 15 12 21 12 21z"/></svg></i><?php endforeach ?></div>
         <div class="lbar"><span><b id="lnum">0</b> selected</span><u>Send selection</u></div></div>
-      <div class="note1"><i></i><div><b>Baraat folder is safe</b><span>1,480 photos and 12 films stored</span></div></div>
+      <div class="note1"><svg viewBox="0 0 24 24"><path d="M6.500 3.500 9.500 4l1.200 4-2 1.600a12 12 0 0 0 5.700 5.700l1.600-2 4 1.200.500 3c0 1.700-1.300 3-3 3C10 20.500 3.500 14 3.500 6.500c0-1.700 1.300-3 3-3z"/></svg><div><b>New lead from Instagram</b><span>Wedding, 14 Feb. Call today</span></div></div>
       <div class="note2" id="lsent"><svg viewBox="0 0 24 24"><path d="M12 21S3 15 3 8.600C3 5.500 5.400 3.500 7.900 3.500c1.800 0 3.300 1 4.100 2.500.8-1.500 2.300-2.500 4.100-2.500 2.500 0 4.900 2 4.900 5.100C21 15 12 21 12 21z"/></svg><div><b>Priya sent the selection</b><span>The list is in your account</span></div></div>
       <small>Sample gallery</small>
     </div>
@@ -43,7 +44,7 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
 <div class="ribbon" aria-hidden="true"><div><?php for ($i = 0; $i < 4; $i++) foreach (['Haldi', 'Mehndi', 'Sangeet', 'Baraat', 'Varmala', 'Phera', 'Vidaai', 'Reception'] as $t): ?><span><?= $t ?><svg viewBox="0 0 24 24"><g><?php for ($k = 0; $k < 8; $k++): ?><ellipse cx="12" cy="5.500" rx="3" ry="5" transform="rotate(<?= $k * 45 ?> 12 12)"/><?php endfor ?></g></svg></span><?php endforeach ?></div></div>
 
 <section class="bento" id="features"><div class="in">
-  <div class="phd2"><h2>One place for the complete wedding</h2><p>From the first call to the last payment: leads, shoots, photos, films, selection and bills. Every plan has all of this.</p></div>
+  <div class="phd2"><h2>One link for the complete wedding</h2><p>The couple and their guests open one link. Photos, films, selection and downloads are all there, under your name.</p></div>
   <div class="bgrid">
     <div class="c c7 night" id="functions">
       <div><h3>Every function in its own folder</h3><p>Drop the complete wedding folder. The folders inside it stay as they are.</p>
@@ -54,14 +55,44 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
     <div class="c c5 sunny" id="selfie"><h3>One selfie finds every photo a guest is in</h3><p>The selfie is checked on the guest’s own phone and is never uploaded. You choose which galleries offer it.</p>
       <div class="scan" aria-hidden="true"><span><img src="assets/img/mehndi3.webp" alt="" loading="lazy"></span><div><i><img src="assets/img/mehndi2.webp" alt="" loading="lazy"></i><i><img src="assets/img/mehndi3.webp" alt="" loading="lazy"></i><i><img src="assets/img/mehndi1.webp" alt="" loading="lazy"></i></div></div></div>
     <div class="c c7 photo" id="studio"><img src="assets/img/palace.webp" alt="Sample gallery cover with a studio logo" loading="lazy"><div><span class="blogo">Your Studio</span><h3>Your name on every gallery</h3><p>Your logo, cover photo, WhatsApp and Instagram, seen by every guest who opens the link.</p></div></div>
+    <div class="c c7 night" id="films">
+      <div><h3>Films on the same link</h3><p>The couple watches them above the photos. Reels and status videos keep their tall shape, ready to share.</p>
+        <ul class="kinds"><li>Full wedding film</li><li>Highlight</li><li>Teaser</li><li>Reel</li><li>WhatsApp status</li></ul></div>
+      <div class="reel" aria-hidden="true"><span><img src="assets/img/palace.webp" alt="" loading="lazy"><b>Highlight</b></span><span><img src="assets/img/baraat3.webp" alt="" loading="lazy"><b>Reel</b></span></div></div>
+    <div class="c c5 pink" id="follow"><h3>Ask them to follow you first</h3><p>Before the photos open, guests see your Instagram, Facebook and YouTube. It is your choice to show this, with a Skip button.</p>
+      <div class="fols" aria-hidden="true"><span>Instagram <u>Follow</u></span><span>Facebook <u>Follow</u></span><span>YouTube <u>Subscribe</u></span></div></div>
     <div class="c c3 leaf" id="enquiry"><div class="benq"><small>New enquiry</small><b>Wedding, 14 Feb</b><span>“Are you free for two days?”</span></div><h3>Guests can book you</h3><p>Every gallery has a booking form.</p></div>
     <div class="c c3 white" id="qr"><div class="qrv"><?= file_get_contents(__DIR__ . '/assets/img/qr.svg') ?></div><h3>QR for the venue</h3><p>Guests scan and the gallery opens.</p></div>
     <div class="c c3 white" id="slideshow"><div class="tv"><img src="assets/img/couple.webp" alt="" loading="lazy"><span>Neha &amp; Arjun</span></div><h3>Slideshow on TV</h3><p>Full screen for the whole family.</p></div>
     <div class="c c3 white" id="download"><div class="zip"><span>Haldi <i>Saved</i></span><span>Mehndi <i>Saved</i></span><span>Phera <i>Saving</i></span></div><h3>Bulk download</h3><p>The full wedding, folders kept.</p></div>
-    <div class="c c3 white" id="leads"><div class="benq"><small>Call today</small><b>Wedding, 14 Feb</b><span>Asked on Instagram</span></div><h3>Leads and follow-up</h3><p>Nobody who asked is forgotten.</p></div>
-    <div class="c c3 white" id="team"><div class="zip"><span>Haldi, 10 AM <i>2 people</i></span><span>Mehndi, 4 PM <i>1 person</i></span><span>Wedding, 6 PM <i>3 people</i></span></div><h3>Shoots and team</h3><p>Who goes where, today and tomorrow.</p></div>
-    <div class="c c3 white" id="bills"><div class="zip"><span>Total <i>₹1,80,000</i></span><span>Received <i>₹1,30,000</i></span><span>Left <i>₹50,000</i></span></div><h3>Payments and bills</h3><p>With GST or without, sent on WhatsApp.</p></div>
-    <div class="c c3 white" id="films"><div class="tv"><img src="assets/img/palace.webp" alt="" loading="lazy"><span>Wedding film</span></div><h3>Films on the same link</h3><p>Highlight, reels, status and full film.</p></div>
+  </div>
+</div></section>
+
+<section class="ld dk" id="leads"><div class="in">
+  <div class="ldt"><h2>Leads come in. Nobody is forgotten.</h2><p>Every enquiry lands in one list, with the place it came from and the day to call again. Tap a source and see.</p>
+    <div class="srcs" id="srcs"><p>Put your booking link or QR here</p><div><?php foreach (['Google profile', 'Instagram', 'Facebook', 'WhatsApp', 'Visiting card'] as $i => $t): ?><button type="button" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $t ?></button><?php endforeach ?></div>
+      <p>Connect these once, or bring your old list</p><div><?php foreach (['JustDial', 'Google Ads', 'Your website', 'Excel list'] as $t): ?><button type="button" aria-pressed="false"><?= $t ?></button><?php endforeach ?></div></div>
+    <p class="fine">JustDial needs a paid listing there. A normal phone call does not come in by itself. You add it in a few seconds.</p></div>
+  <div class="lwin"><div class="dbar"><div><b>Leads</b><span>Sample studio</span></div><span class="tag">New lead</span></div>
+    <div class="lone" aria-live="polite"><small>From <span id="lfrom">Instagram</span></small><h3>Pooja Mehra</h3><p>Wedding, 14 Feb, Jaipur</p>
+      <div class="lst" id="lst" role="group" aria-label="Move the sample lead"><button type="button" aria-pressed="true" data-t="Call or send a WhatsApp message with one tap.">New</button><button type="button" aria-pressed="false" data-t="She asked you to call on Friday. On Friday the name is in your Call today list.">Talking</button><button type="button" aria-pressed="false" data-t="₹1,80,000 sent on WhatsApp. You are reminded to call again in two days.">Quote sent</button><button type="button" aria-pressed="false" data-t="₹50,000 advance written down. Haldi, Mehndi and Wedding are in your shoot calendar.">Booked</button></div>
+      <p class="lsay" id="lsay">Call or send a WhatsApp message with one tap.</p></div>
+    <div class="lrow"><div><b>Sameer Khan</b><span>Reception, 22 Feb, from Google profile</span></div><em>Call today</em></div>
+    <div class="lrow"><div><b>Nisha and Varun</b><span>Pre-wedding, from JustDial</span></div><em>Call today</em></div>
+    <div class="lrow"><div><b>Ritika Jain</b><span>Haldi and wedding, 3 Mar</span></div><em class="q">Quote sent</em></div></div>
+</div></section>
+
+<section class="desk" id="desk"><div class="in">
+  <div class="phd2"><h2>After the booking, nothing slips</h2><p>See who goes where, what is due and who still has to pay, without a diary or an Excel sheet.</p></div>
+  <div class="bgrid">
+    <div class="c c7 night" id="team"><h3>Everyone knows where to be</h3><p>Choose who goes to each function. They open their own login and see only shoots, places and times.</p>
+      <div class="tml" role="img" aria-label="Sample: today’s shoots with the people going to each"><div><b>10 AM</b><span>Haldi, Priya and Rahul<small>Aman, Deepak</small></span><em class="ok">Reached</em></div><div><b>4 PM</b><span>Mehndi, Priya and Rahul<small>Sonu</small></span><em>On time</em></div><div><b>6 PM</b><span>Reception, Neha and Arjun<small>Aman, Vikas, Drone: Irfan</small></span><em class="no">Aman is at Haldi too</em></div></div></div>
+    <div class="c c5 sunny" id="bills"><h3>Advance, balance and bill</h3><p>With GST or without. Send it on WhatsApp, print it, and remind for the balance.</p>
+      <div class="bil" role="img" aria-label="Sample bill: total 1,80,000 rupees, received 1,30,000, left to pay 50,000"><p><b>Your Studio</b><span>Bill 24</span></p><div>Wedding, 3 functions<b>₹1,80,000</b></div><div>Received<b>₹1,30,000</b></div><div class="t">Left to pay<b>₹50,000</b></div></div></div>
+    <div class="c c5 pink" id="delivery"><h3>Every promise has a date</h3><p>Photos, videos, album and pen drive. Give each one a date and a person.</p>
+      <div class="zip"><span>Edited photos <i>Delivered</i></span><span>Highlight video <i>by 20 Feb</i></span><span>Album <i>by 5 Mar</i></span></div></div>
+    <div class="c c7 pap" id="today"><h3>Open it in the morning. The day is ready.</h3><p>Shoots of today and tomorrow, people to call, work to deliver and money to come.</p>
+      <dl class="tod"><div><dt>2</dt><dd>shoots today</dd></div><div><dt>3</dt><dd>people to call</dd></div><div><dt>1</dt><dd>film to deliver</dd></div><div><dt>₹50,000</dt><dd>still to come</dd></div></dl></div>
   </div>
 </div></section>
 
@@ -93,8 +124,8 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
 </div></div></section>
 
 <section class="flow dk" id="how"><div class="in">
-  <div class="fl"><h2>From memory card to album list</h2><p>Six steps. Only the first three are yours.</p><p class="go"><a class="b sun big" href="app#/register"><?= $start ?></a></p></div>
-  <ol id="flow"><li><b>1</b><div><h3>Make a gallery</h3><p>Name it after the couple. It takes a few seconds.</p></div></li><li><b>2</b><div><h3>Drop the folders</h3><p>Drag in Haldi, Baraat and Phera together. Photos you already added are skipped.</p></div></li><li><b>3</b><div><h3>Send one link</h3><p>On WhatsApp, or as a QR code. The client needs no account.</p></div></li><li><b>4</b><div><h3>The couple taps hearts</h3><p>They choose album photos on the phone, at home, with the family.</p></div></li><li><b>5</b><div><h3>You get the list</h3><p>Download only the chosen photos, or copy the file names into Lightroom.</p></div></li><li><b>6</b><div><h3>The next booking comes</h3><p>Guests see your name and send an enquiry from the same gallery.</p></div></li></ol>
+  <div class="fl"><h2>From the first call to the last payment</h2><p>Seven steps of one wedding, in one login.</p><p class="go"><a class="b sun big" href="app#/register"><?= $start ?></a></p></div>
+  <ol id="flow"><li><b>1</b><div><h3>The enquiry comes in</h3><p>From Google, Instagram, JustDial or a gallery you already shared.</p></div></li><li><b>2</b><div><h3>Book the date</h3><p>Write the advance and the functions. Each one goes into the calendar.</p></div></li><li><b>3</b><div><h3>Send the team</h3><p>They see the place and the time, and tell you when they have reached.</p></div></li><li><b>4</b><div><h3>Drop the folders</h3><p>Drag in Haldi, Baraat and Phera together. Add the films to the same gallery.</p></div></li><li><b>5</b><div><h3>The couple taps hearts</h3><p>They choose album photos at home. You get the exact list for Lightroom.</p></div></li><li><b>6</b><div><h3>Send the bill</h3><p>The balance and the bill go on WhatsApp in one tap.</p></div></li><li><b>7</b><div><h3>The next booking comes</h3><p>Guests see your name in the gallery and send an enquiry from there.</p></div></li></ol>
 </div></section>
 
 <section class="demo" id="try">
@@ -127,7 +158,7 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
 </section>
 
 <section class="trust" id="trust"><div class="in">
-  <div class="tl"><h2>Made only for wedding work</h2><p>A wedding is not a holiday album. It is five functions, two cameras, a drone and a family waiting for the photos. We built the storage around that.</p><img src="assets/img/wed2.webp" alt="Couple exchanging garlands at the varmala" loading="lazy"></div>
+  <div class="tl"><h2>Made only for wedding work</h2><p>A wedding is not a holiday album. It is five functions, two cameras, a drone and a family waiting for the photos. We built everything around that.</p><img src="assets/img/wed2.webp" alt="Couple exchanging garlands at the varmala" loading="lazy"></div>
   <ul>
     <li><h3>Your weddings stay</h3><p>We do not delete files from an active plan, however old the wedding is. Clients can never delete anything.</p></li>
     <li><h3>Photos come back as shot</h3><p>Download the original photos any time, one function or the full wedding, with your folders kept.</p></li>
@@ -146,7 +177,7 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
 </section>
 
 <section class="own dk" id="website"><div class="in">
-  <div class="owt"><h2>Your own website comes with it</h2><p>Choose a design, add your best photos, services and prices, and launch. Couples can check their date with you from the page. You can connect your own domain too.</p></div>
+  <div class="owt"><h2>Your own website comes with it</h2><p>Choose a design, add your best photos, services and prices, and launch. Couples can check their date with you from the page. Connect your own domain, and the website, the client links and the bills all open on your name.</p></div>
   <div class="sites" aria-hidden="true">
     <div class="site s-a"><img src="assets/img/palace.webp" alt="" loading="lazy"><b>Weddings across Rajasthan</b><u>Check your date</u></div>
     <div class="site s-b"><div><b>Quiet portraits, big weddings</b><u>Check your date</u></div><img src="assets/img/mehndi2.webp" alt="" loading="lazy"></div>
@@ -154,27 +185,40 @@ page_head('Unlimited storage for wedding photographers | ' . site_name(), 'Unlim
   </div>
 </div></section>
 
+<section class="appx" id="app"><div class="in">
+  <div class="hs" aria-hidden="true"><div><?php foreach (['Phone', 'Camera', 'Maps'] as $t): ?><span><i></i><?= $t ?></span><?php endforeach ?><span class="me"><i>YS</i>Your Studio</span></div></div>
+  <div><h2>An app in your studio’s name</h2><p>An Android app with your name, logo and icon. You and your team run the studio in it. Your clients open their photos and films in it.</p>
+    <p class="apr"><b><?= $app ?></b> one time, only if you want it. It is separate from the plan.</p><p class="go"><a class="b dark big" href="pricing#addons">See what you get</a></p></div>
+</div></section>
+
 <section class="vs"><div class="in">
-  <h2>Hard drive, shared folder or <?= h(site_name()) ?>?</h2>
+  <h2>Drives, diary and chats, or <?= h(site_name()) ?>?</h2>
   <div class="tw"><table>
-    <thead><tr><td></td><th scope="col">Hard drive</th><th scope="col">Shared folder</th><th scope="col"><?= h(site_name()) ?></th></tr></thead>
+    <thead><tr><td></td><th scope="col">The usual way</th><th scope="col"><?= h(site_name()) ?></th></tr></thead>
     <tbody>
-      <tr><th scope="row">Space</th><td>Until the drive is full</td><td>Until the storage plan is full</td><td>No limit</td></tr>
-      <tr><th scope="row">Album selection</th><td>File numbers on chat</td><td>File numbers on chat</td><td>The couple taps hearts</td></tr>
-      <tr><th scope="row">Guests</th><td>Ask you for their photos</td><td>Scroll through everything</td><td>Find themselves with a selfie</td></tr>
-      <tr><th scope="row">Your brand</th><td>A sticker on the box</td><td>The folder company’s name</td><td>Your logo, contact and booking form</td></tr>
-      <tr><th scope="row">If the drive breaks</th><td>The wedding goes with it</td><td>Files are online</td><td>Files are online</td></tr>
+      <tr><th scope="row">Space</th><td>Until the drive or the paid folder is full</td><td>No limit</td></tr>
+      <tr><th scope="row">Album selection</th><td>File numbers on chat</td><td>The couple taps hearts</td></tr>
+      <tr><th scope="row">Films</th><td>Another link, or a pen drive</td><td>On the same link as the photos</td></tr>
+      <tr><th scope="row">Guests</th><td>Ask you for their photos</td><td>Find themselves with a selfie</td></tr>
+      <tr><th scope="row">Your brand</th><td>The folder company’s name</td><td>Your logo, contact and booking form</td></tr>
+      <tr><th scope="row">New leads</th><td>In calls, chats and a diary</td><td>One list, with the day to call</td></tr>
+      <tr><th scope="row">Shoots and team</th><td>Phone calls every morning</td><td>Each person sees their own shoots</td></tr>
+      <tr><th scope="row">Payments and bills</th><td>A notebook or an Excel sheet</td><td>Balance, reminder and bill in one place</td></tr>
     </tbody></table></div>
 </div></section>
 
 <section class="price" id="pricing">
-  <div class="in"><div class="phd"><h2>One price for every wedding you shoot</h2><p><?= $trial > 0 ? "Use everything free for $trial days, then choose a month or a year." : 'Choose a month or a year.' ?> Every plan has every feature.</p><p><a href="refund">Cancellation and refund policy</a></p></div><?php plan_cards(); ?></div>
+  <div class="in"><div class="phd"><h2>One price for every wedding you shoot</h2><p><?= $trial > 0 ? "Use everything free for $trial days, then choose a month or a year." : 'Choose a month or a year.' ?> Storage, leads, team, bills and your website are in every plan.</p><p><a href="refund">Cancellation and refund policy</a></p></div><?php plan_cards(); ?></div>
 </section>
 
 <section class="faq">
   <div class="in"><h2>Before you ask</h2><div>
     <details open><summary>Is there really no limit?</summary><p>Yes. Store as many photos, films and weddings as your studio shoots while your plan is active. The price stays the same.</p></details>
     <details><summary>Which files can I upload?</summary><p>Photos such as JPG and HEIC, and videos such as MP4 and MOV. You can drop a complete folder and its sub-folders are kept. A new video takes a few minutes to get ready before it can be played or downloaded.</p></details>
+    <details><summary>Can leads from Google and JustDial come in by themselves?</summary><p>Yes. Your booking link goes into your Google Business Profile, Instagram and Facebook, and whoever fills it is in your list. A paid JustDial listing and a Google Ads lead form can send leads automatically after you connect them once. Normal phone calls are not shared by Google or JustDial, so you add those yourself.</p></details>
+    <details><summary>What can my team see?</summary><p>Their shoots, places, times and editing work. They cannot see payments, leads or client numbers. You can close a login at any time.</p></details>
+    <details><summary>I do not have a GST number. Can I make bills?</summary><p>Yes. Make a simple bill without GST. If you have a GST number, switch GST on and the tax is worked out for you.</p></details>
+    <details><summary>Can I put a full two-hour wedding film on the link?</summary><p>Videos up to 20 minutes and 3 GB play from the storage in your plan. For longer films, connect your own bunny.net account. They bill you directly and we add nothing.</p></details>
     <details><summary>Does my client need an account?</summary><p>No. The link is enough to view, select and, if you allow it, download.</p></details>
     <details><summary>What if my internet stops during an upload?</summary><p>Add the same folder again. Files that are already in the gallery are skipped, so only the rest are sent.</p></details>
     <details><summary>How do I pay?</summary><p><?= pay_mode() === 'razorpay' ? 'Online by UPI, card, net banking or wallet through Razorpay. The plan starts as soon as the payment succeeds.' : 'Scan our UPI QR with any UPI app and send the payment details. The plan starts after we check the payment.' ?> More answers are on the <a href="pricing">pricing page</a>.</p></details>
