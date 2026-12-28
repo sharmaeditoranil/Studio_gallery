@@ -270,6 +270,7 @@ function db(): PDO {
     $pdo->exec('CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, who TEXT NOT NULL, ip TEXT NOT NULL, what TEXT NOT NULL, detail TEXT NOT NULL)');
     require_once __DIR__ . '/work.php';
     work_schema($pdo);
+    quote_schema($pdo);
     return $pdo;
 }
 
