@@ -230,21 +230,24 @@ SG.downloadMany = async function (items, folderName) {
   // all from one folder: no extra sub-folder inside the download
   const flat = items.every((it) => (it.folder || '') === (items[0].folder || ''));
   if (flat) items = items.map((it) => ({ ...it, folder: '' }));
-  if (window.showDirectoryPicker && !/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+  const desk = window.StudioDesktop;   // our Mac app writes the files itself (desktop_app/mac)
+  if (desk || (window.showDirectoryPicker && !/Android|iPhone|iPad/i.test(navigator.userAgent))) {
     let root;
-    try { root = await window.showDirectoryPicker({ mode: 'readwrite', id: 'sg-downloads' }); } catch { return; }
+    if (desk) { if (!(await desk.pick())) return; }
+    else try { root = await window.showDirectoryPicker({ mode: 'readwrite', id: 'sg-downloads' }); } catch { return; }
     const box = SG.modal(`<h3>Downloading</h3><p class="sub" id="dlm">Preparing…</p><div class="bar" style="margin-top:14px"><i id="dlb"></i></div>
       <p class="hint" id="dlf" style="margin-top:10px"></p><div class="row-end"><button class="btn" data-close>Hide</button></div>`);
     const msg = box.querySelector('#dlm'), bar = box.querySelector('#dlb'), fl = box.querySelector('#dlf');
     let done = 0; const failed = [];
     const show = () => { msg.textContent = `${done} of ${items.length} downloaded${failed.length ? ` · ${failed.length} failed` : ''}`; bar.style.width = Math.round(((done + failed.length) / items.length) * 100) + '%'; };
-    const dir = await root.getDirectoryHandle(safe(folderName), { create: true });
+    const dir = desk ? null : await root.getDirectoryHandle(safe(folderName), { create: true });
     const dirs = new Map([['', dir]]), used = new Set();
     const subDir = async (folder) => {
       if (!dirs.has(folder)) { let d = dir; for (const part of folder.split(' / ')) d = await d.getDirectoryHandle(safe(part), { create: true }); dirs.set(folder, d); }
       return dirs.get(folder);
     };
     const saveOne = async (it) => {
+      if (desk) return desk.save(new URL(it.download, location.href).href, [safe(folderName), ...(it.folder ? it.folder.split(' / ').map(safe) : []), safe(it.file_name)]);
       const r = await fetch(it.download, { credentials: 'same-origin' });
       if (!r.ok) throw new Error();
       // a video that comes back as MP4 keeps an .mp4 name
@@ -267,6 +270,7 @@ SG.downloadMany = async function (items, folderName) {
     msg.textContent = `Done. ${done} files saved in folder “${safe(folderName)}”${failed.length ? ` · ${failed.length} failed` : ''}`;
     fl.textContent = failed.length ? 'Not downloaded (try again): ' + failed.slice(0, 8).join(', ') + (failed.length > 8 ? '…' : '') : '';
     bar.style.width = '100%';
+    if (desk) { const b = document.createElement('button'); b.className = 'btn pri'; b.textContent = 'Open folder'; b.onclick = () => desk.show(); box.querySelector('.row-end').append(b); }
     return;
   }
   // ---- ZIP parts
