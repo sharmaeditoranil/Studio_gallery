@@ -56,7 +56,11 @@ namespace StudioGallery {
                 if (Program.Env == null) {
                     var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Studio Gallery");
                     // uploads go on while the window is behind others or small
-                    Program.Env = await CoreWebView2Environment.CreateAsync(null, dir, new CoreWebView2EnvironmentOptions("--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling"));
+                    Program.Env = await CoreWebView2Environment.CreateAsync(null, dir, new CoreWebView2EnvironmentOptions("--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling"
+                        #if CHECK
+                        + " --remote-debugging-port=9222"   // only in the build that check.mjs looks into, never in the installer
+                        #endif
+                    ));
                 }
                 await web.EnsureCoreWebView2Async(Program.Env);
             } catch (Exception e) {

@@ -9,3 +9,6 @@ tests/.work/
 tests/.preview/
 tests/.work*/
 tests/.run*
+desktop_app/windows/obj/
+desktop_app/windows/bin/
+desktop_app/windows/out/
